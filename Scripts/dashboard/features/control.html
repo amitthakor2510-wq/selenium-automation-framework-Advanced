@@ -34,14 +34,14 @@
 
   <main class="wrap cc-layout" id="main" tabindex="-1">
     <div class="cc-main">
-      <div id="banner" class="cc-banner" hidden></div>
+      <div id="banner" class="cc-banner" role="status" aria-live="polite" hidden></div>
 
       <section class="panel panel-wide">
         <div class="panel-head">
           <h2>Run switches</h2>
           <p class="panel-sub">Apply to every test run below that supports them. Only switches you change are sent; the rest keep the framework's own defaults.</p>
         </div>
-        <div class="panel-body cc-globals" id="globals"></div>
+        <div class="panel-body pad cc-globals" id="globals"></div>
       </section>
 
       <section class="panel panel-wide">
@@ -49,7 +49,7 @@
           <h2>One-click bundles</h2>
           <p class="panel-sub">Several features queued back-to-back — good for a live demo.</p>
         </div>
-        <div class="panel-body cc-bundles" id="bundles"></div>
+        <div class="panel-body pad cc-bundles" id="bundles"></div>
       </section>
 
       <div class="cc-toolbar">
@@ -63,12 +63,14 @@
     <aside class="cc-side" aria-label="Runs">
       <section class="panel">
         <div class="panel-head"><h2>Runs</h2><p class="panel-sub">Newest first. Click one to watch its log.</p></div>
-        <div class="panel-body" id="runs"></div>
+        <div class="cc-run-filters" id="runFilters" role="group" aria-label="Filter runs by state"></div>
+        <div class="panel-body pad" id="runs" aria-live="polite"></div>
       </section>
       <section class="panel" id="logPanel" hidden>
         <div class="panel-head">
           <h2 id="logTitle">Run</h2>
           <p class="panel-sub" id="logMeta"></p>
+          <details class="cc-cmd" id="logCmdBox" hidden><summary>Command used</summary><code id="logCmd"></code></details>
         </div>
         <div class="cc-log-actions" id="logActions"></div>
         <pre class="cc-log" id="log" tabindex="0"></pre>

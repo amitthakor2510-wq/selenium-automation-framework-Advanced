@@ -20,6 +20,7 @@ from features import service as features
 from hub import service as hub
 from wizard import connection
 from runner import ci_trigger, run_results, workspace
+from runner.redact_paths import scrub as _scrub_paths
 from runner.queue import QueueFull
 from runner.runner_service import RunnerDisabled, RunnerService
 from specs import spec_store
@@ -150,21 +151,21 @@ class WizardApi:
             return 200, spec_store.load(m.group(1), int(v) if v else None)
         if path == "/api/runs":
             need("run.view")
-            return 200, {"runs": workspace.list_runs(), "enabled": self._enabled()}
+            return 200, _scrub_paths({"runs": workspace.list_runs(), "enabled": self._enabled()}, self.repo_root)
         m = re.fullmatch(r"/api/runs/([0-9a-f-]+)", path)
         if m:
             need("run.view")
-            return 200, self.runner.status(m.group(1))
+            return 200, _scrub_paths(self.runner.status(m.group(1)), self.repo_root)
         m = re.fullmatch(r"/api/runs/([0-9a-f-]+)/results", path)
         if m:
             need("run.view")
             saved = run_results.read(workspace.path_for(m.group(1)))
-            return 200, saved if saved is not None else run_results.fallback(self.runner.status(m.group(1)))
+            return 200, _scrub_paths(saved if saved is not None else run_results.fallback(self.runner.status(m.group(1))), self.repo_root)
         m = re.fullmatch(r"/api/runs/([0-9a-f-]+)/log", path)
         if m:
             need("run.view")
             off = int(query.get("offset", ["-1"])[0])
-            return 200, self.runner.log_tail(m.group(1), offset=off)
+            return 200, _scrub_paths(self.runner.log_tail(m.group(1), offset=off), self.repo_root)
         m = re.fullmatch(r"/api/runs/([0-9a-f-]+)/files/(.+)", path)
         if m:
             need("run.view")
@@ -175,7 +176,7 @@ class WizardApi:
             if not os.path.isfile(full):
                 raise FileNotFoundError("not found")
             ext = os.path.splitext(full)[1]
-            return "file", full, _MIME.get(ext, "application/octet-stream"), "attachment" if ext == ".zip" else "inline"
+            return "file", full, _MIME.get(ext, "application/octet-stream"), "attachment" if ext == ".zip" else "inline", self.repo_root
         m = re.fullmatch(r"/api/ci/([a-z0-9-]+)", path)
         if m:
             need("ci.trigger")

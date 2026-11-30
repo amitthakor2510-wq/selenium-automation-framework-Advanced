@@ -200,10 +200,28 @@
 
   /* ── runs ────────────────────────────────────────────────── */
   function when(s) { return s ? s.replace("T", " ").replace("Z", "") : ""; }
+  /* Run-state filter: All / Active / Passed / Failed (failed also covers error and timeout). */
+  S.runFilter = "all";
+  function runBucket(state) {
+    if (state === "queued" || state === "running") return "active";
+    if (state === "passed") return "passed";
+    if (state === "failed" || state === "error" || state === "timeout") return "failed";
+    return "other";
+  }
+  function renderRunFilters() {
+    var bar = $("runFilters"); if (!bar) return;
+    bar.textContent = "";
+    [["all", "All"], ["active", "Active"], ["passed", "Passed"], ["failed", "Failed"]].forEach(function (f) {
+      var n = f[0] === "all" ? S.runs.length : S.runs.filter(function (r) { return runBucket(r.state) === f[0]; }).length;
+      bar.appendChild(el("button", { class: "cc-chip", type: "button", "aria-pressed": String(S.runFilter === f[0]),
+        text: f[1] + " (" + n + ")", onclick: function () { S.runFilter = f[0]; renderRuns(); } }));
+    });
+  }
   function renderRuns() {
     var box = $("runs"); box.textContent = "";
-    var list = S.runs.filter(function (r) { return r.type === "feature" || r.type; }).slice(0, 25);
-    if (!list.length) { box.appendChild(el("p", { class: "cc-empty", text: "No runs yet — press Run on any card." })); return; }
+    renderRunFilters();
+    var list = S.runs.filter(function (r) { return runBucket(r.state) === S.runFilter || S.runFilter === "all"; }).slice(0, 25);
+    if (!list.length) { box.appendChild(el("p", { class: "cc-empty", text: S.runs.length ? "No runs in this state." : "No runs yet — press Run on any card." })); return; }
     list.forEach(function (r) {
       var b = el("button", { class: "cc-run", type: "button", "aria-current": String(r.id === S.active) }, [
         el("div", { class: "row" }, [el("strong", { text: r.name || r.id }), el("span", { class: "st-" + r.state, text: r.state + (r.queuePosition ? " #" + r.queuePosition : "") })]),
@@ -227,7 +245,8 @@
   function paintActive() {
     var r = current(); if (!r) return;
     $("logTitle").textContent = r.name || r.id;
-    $("logMeta").textContent = r.state + (r.exitCode != null ? " · exit " + r.exitCode : "") + (r.message ? " · " + r.message : "") + (r.command ? "  —  " + r.command : "");
+    $("logMeta").textContent = r.state + (r.exitCode != null ? " · exit " + r.exitCode : "") + (r.message ? " · " + r.message : "");
+    var cmdBox = $("logCmdBox"); cmdBox.hidden = !r.command; $("logCmd").textContent = r.command || "";
     var acts = $("logActions"); acts.textContent = "";
     var live = r.state === "queued" || r.state === "running";
     if (live && S.data.permissions["run.cancel"]) {
@@ -241,9 +260,14 @@
     var rb = $("resultBox"), key = r.id + ":" + r.state;
     if (live) { rb.textContent = ""; S.resultKey = null; }
     else if (S.resultKey !== key) { S.resultKey = key; window.RunResults.load(rb, r.id); }
+    acts.appendChild(el("button", { class: "btn btn-ghost btn-small", type: "button", text: "Copy log", onclick: function (ev) {
+      var b = ev.currentTarget, done = function (t) { b.textContent = t; setTimeout(function () { b.textContent = "Copy log"; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(S.logText || "").then(function () { done("Copied"); }, function () { done("Copy failed"); });
+      else done("Copy not available");
+    } }));
     var links = $("logLinks"); links.textContent = "";
     if (r.reportLink) links.appendChild(el("a", { class: "btn btn-ghost btn-small", href: r.reportLink, target: "_blank", rel: "noopener", text: "Run summary" }));
-    links.appendChild(el("a", { class: "btn btn-ghost btn-small", href: "/api/runs/" + r.id + "/files/run.log", target: "_blank", rel: "noopener", text: "Full log" }));
+    links.appendChild(el("a", { class: "btn btn-ghost btn-small", href: "/api/runs/" + r.id + "/files/run.log", target: "_blank", rel: "noopener", text: "Download full log", download: "run-" + r.id + ".log" }));
     (r.reports || []).forEach(function (n) {
       links.appendChild(el("a", { class: "btn btn-ghost btn-small", href: "/api/runs/" + r.id + "/files/report/" + encodeURIComponent(n) + ".zip", text: n + ".zip" }));
     });

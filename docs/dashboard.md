@@ -319,3 +319,17 @@ curl -fsS -u dashboard:"$DASHBOARD_PASSWORD" "http://localhost:5057/api/quality-
 ```
 
 `strict=1` turns a failing gate into HTTP 422 so `curl -f` fails the step. Override any limit per call with `min_pass`, `max_failed`, `min_coverage`, `max_slowdown`, `max_flaky`; a bad value is a 400.
+
+## Host paths are hidden from the browser
+
+Run records and Maven logs on disk contain absolute paths (your account name, where the repo is checked out).
+Every run endpoint (`/api/runs`, `/api/runs/<id>`, `/results`, `/log`) and the text downloads under
+`/api/runs/<id>/files/` replace the repo location with `<repo>` and any `/home/<user>`, `/Users/<user>` or
+`C:\Users\<user>` prefix with `~` before sending (`Scripts/dashboard/runner/redact_paths.py`). The files on disk
+are untouched, so re-running a run still uses the real paths. Zip downloads (Allure / Extent reports) are not
+rewritten.
+
+## Control Center run list
+
+The Runs panel has All / Active / Passed / Failed filters with counts, the command line sits in a collapsed
+"Command used" box, and the log panel has Copy log and Download full log.

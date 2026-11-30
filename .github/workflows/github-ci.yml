@@ -2024,10 +2024,13 @@ jobs:
       - name: Install Allure CLI
         env:
           ALLURE_VERSION: "2.39.0"
+          # SHA-256 of allure-2.39.0.zip from the allure2 GitHub release. Bump together with ALLURE_VERSION.
+          ALLURE_SHA256: "af685fdd1655abcfbe1f2e48c6fe133b4842fbded3f1cc29f9232009d351ce1a"
         run: |
           set -euo pipefail
-          url="https://repo1.maven.org/maven2/io/qameta/allure/allure-commandline/${ALLURE_VERSION}/allure-commandline-${ALLURE_VERSION}.zip"
+          url="https://github.com/allure-framework/allure2/releases/download/${ALLURE_VERSION}/allure-${ALLURE_VERSION}.zip"
           curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o /tmp/allure.zip "$url"
+          echo "${ALLURE_SHA256}  /tmp/allure.zip" | sha256sum -c -
           sudo unzip -q /tmp/allure.zip -d /opt
           echo "/opt/allure-${ALLURE_VERSION}/bin" >> "$GITHUB_PATH"
 

@@ -69,3 +69,12 @@
 .in-check { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
 .in-check .msg { font-size: 12.5px; }
 .in-good { color: var(--pass); } .in-warn { color: var(--warn); } .in-bad { color: var(--fail); }
+
+/* Result tables: keep short names whole, wrap only genuinely long tokens, give the error column room */
+.rr-table { table-layout: fixed; }
+.rr-table th, .rr-table td { overflow-wrap: anywhere; word-break: normal; }
+.rr-table th:nth-child(1) { width: 26%; }
+.rr-table th:nth-child(2) { width: 38%; }
+.rr-table th:nth-child(3) { width: 36%; }
+.hub-run:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .hub-run, .rr-card { transition: none !important; } }

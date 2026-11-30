@@ -1280,6 +1280,8 @@ report:
         echo "ERROR: downloaded Allure CLI archive is empty (likely blocked/rate-limited)."
         exit 1
       fi
+    # Verify the download before unpacking (SHA-256 of allure-2.39.0.tgz; bump with the version above).
+    - echo "74383f66069cc0f6ec2d0fdad2f1d761f13184f6cd289334b1dcfc4237735665  allure-2.39.0.tgz" | sha256sum -c -
     - mkdir -p allure-cli
     - tar -xzf allure-2.39.0.tgz -C allure-cli --strip-components=1
     - export PATH="$PWD/allure-cli/bin:$PATH"

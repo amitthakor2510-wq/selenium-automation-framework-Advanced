@@ -77,6 +77,7 @@ import case_history  # noqa: E402
 import run_insights  # noqa: E402
 import dep_health  # noqa: E402
 import quality_gate  # noqa: E402
+from runner.redact_paths import scrub_text  # noqa: E402
 from auth import users as auth_users  # noqa: E402
 from wizard.api import WizardApi  # noqa: E402
 
@@ -348,9 +349,12 @@ def make_handler(password, wizard=None):
             self.end_headers()
             self.wfile.write(body)
 
-        def _send_file(self, full, mime, disposition="inline"):
+        def _send_file(self, full, mime, disposition="inline", scrub_root=None):
             with open(full, "rb") as f:
                 body = f.read()
+            if scrub_root is not None and mime.startswith("text/plain"):
+                # Run logs and generated property files are full of host paths (account name, checkout location).
+                body = scrub_text(body.decode("utf-8", "replace"), scrub_root).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(len(body)))
@@ -372,7 +376,7 @@ def make_handler(password, wizard=None):
                 ext = os.path.splitext(result[1])[1]
                 self._send_file(result[1], _STATIC_MIME.get(ext, "application/octet-stream"))
             elif result[0] == "file":
-                self._send_file(result[1], result[2], result[3])
+                self._send_file(result[1], result[2], result[3], result[4] if len(result) > 4 else None)
             else:
                 self._send_json(result[0], result[1])
             return True
