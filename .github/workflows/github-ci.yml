@@ -2018,11 +2018,12 @@ jobs:
       # target/allure-results/history by the "Copy Previous History" step
       # above, and retention is handled by gh-pages-retention.yml plus the
       # orphan-commit publish below — so nothing it did is lost.
-      # Version matches <allure.version> in pom.xml. ubuntu-latest ships
-      # a JDK, which the Allure CLI needs.
+      # Version matches <allure.report.version> in pom.xml (the report generator is versioned
+      # separately from the allure-java libraries; 2.27.0 has CVE-2026-33166, fixed in 2.38.0).
+      # ubuntu-latest ships a JDK, which the Allure CLI needs.
       - name: Install Allure CLI
         env:
-          ALLURE_VERSION: "2.27.0"
+          ALLURE_VERSION: "2.39.0"
         run: |
           set -euo pipefail
           url="https://repo1.maven.org/maven2/io/qameta/allure/allure-commandline/${ALLURE_VERSION}/allure-commandline-${ALLURE_VERSION}.zip"

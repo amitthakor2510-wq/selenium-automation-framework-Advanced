@@ -91,7 +91,7 @@ reportportal.sync
 # root-level artifacts distinct from the target/allure-report/ path GitHub/GitLab
 # test jobs use (already covered by target/ above).
 /allure-report/
-/allure-2.27.0.tgz
+/allure-2.39.0.tgz
 /allure-cli/
 /public/
 

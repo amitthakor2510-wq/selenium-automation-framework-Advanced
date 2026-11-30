@@ -30,7 +30,10 @@ OUT = ROOT / "docs" / "configuration-reference.md"
 CALL = re.compile(
     r'\b(ConfigReader\.(?:get|getNonBlank|getInt|getBoolean)'
     r'|System\.getProperty|Boolean\.getBoolean|Integer\.getInteger|Long\.getLong)'
-    r'\(\s*"([A-Za-z0-9][A-Za-z0-9_.\-]*)"\s*(?:,\s*([^,()]+?|"[^"]*"))?\s*\)'
+    r'\(\s*"([A-Za-z0-9][A-Za-z0-9_.\-]*)"\s*(?=[,)])'
+    # Optional literal default, only when it is the whole second argument. A default that is itself an
+    # expression (e.g. another ConfigReader call) is skipped for the Default column but the key is still listed.
+    r'(?:,\s*("[^"]*"|-?\d+(?:\.\d+)?[LlFfDd]?|true|false|null)\s*\))?'
 )
 JVM_PREFIXES = ("os.", "java.", "user.", "file.", "line.", "path.", "sun.", "awt.")
 JVM_EXACT = {"os.name", "user.dir", "user.home", "java.version"}
@@ -121,7 +124,7 @@ def render(found):
         for key in groups[g]:
             e = found[key]
             defaults = ", ".join(f"`{d}`" for d in sorted(e["defaults"]) if d != "")
-            via = " / ".join(sorted(e["via"]))
+            via = "-D / config" if "-D / config" in e["via"] else "-D"  # ConfigReader also honours -D
             cfg = ", ".join(f"`{n}`" for n in files_defining(key)) or ""
             readers = sorted(e["files"])
             shown = ", ".join(f"`{r}`" for r in readers[:3]) + (f" +{len(readers) - 3} more" if len(readers) > 3 else "")

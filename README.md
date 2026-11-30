@@ -12,7 +12,7 @@
   <img alt="TestNG" src="https://img.shields.io/badge/TestNG-7.12.0-orange?style=flat-square">
   <img alt="Maven" src="https://img.shields.io/badge/Maven-Build-C71A36?style=flat-square&logo=apachemaven&logoColor=white">
   <br/>
-  <img alt="Allure" src="https://img.shields.io/badge/Allure-2.27.0-FF5252?style=flat-square">
+  <img alt="Allure" src="https://img.shields.io/badge/Allure-2.39.0-FF5252?style=flat-square">
   <img alt="Extent Reports" src="https://img.shields.io/badge/Extent%20Reports-5.1.2-blue?style=flat-square">
   <img alt="Rest Assured" src="https://img.shields.io/badge/Rest%20Assured-5.4.0-25A162?style=flat-square">
   <img alt="JaCoCo" src="https://img.shields.io/badge/Coverage-JaCoCo%200.8.15-C4A000?style=flat-square">
@@ -122,7 +122,7 @@ open target/extent-reports/demoqa-report.html   # macOS
 | Selenium | 4.50.0 | Browser automation |
 | TestNG | 7.12.0 | Test runner, retry, grouping (`smoke`/`regression`/`accessibility`/`visual`) |
 | Maven | 3.9+ | Build and dependency management |
-| Allure | 2.27.0 | Interactive test report with history/trends |
+| Allure | 2.27.0 (libraries) · 2.39.0 (report generator) | Interactive test report with history/trends |
 | ExtentReports | 5.1.2 | Self-contained HTML test report |
 | Rest-Assured | 5.4.0 | Pure-HTTP API testing (Book Store REST flow) |
 | Apache POI | 5.5.1 | Reads/writes the `.xlsx` data-driven format |
@@ -149,131 +149,128 @@ open target/extent-reports/demoqa-report.html   # macOS
 
 ```text
 selenium-automation-framework/
-│
+├── pom.xml                              # Dependencies, plugins and profiles (unit-tests, perf, ...)
 ├── Jenkinsfile                          # Jenkins CI/CD pipeline
 ├── .gitlab-ci.yml                       # GitLab CI/CD pipeline
-├── .github/workflows/github-ci.yml      # GitHub Actions pipeline (build → test → Allure→Pages)
-├── docker-compose.yml                   # Selenium Grid (hub + chrome/firefox/edge nodes) + test runner
+├── .github/                             # GitHub Actions
+│   ├── workflows/                       # github-ci.yml (main pipeline) + supply-chain, ZAP, Pages workflows
+│   │   └── scripts/                     # Python helpers the workflows call (reports, landing page, notifications)
+│   ├── actions/                         # Shared composite actions (setup-java-maven)
+│   └── dependabot.yml
 ├── Dockerfile                           # Image the `tests` service in docker-compose builds
-├── pom.xml                              # Maven dependencies and build config (incl. opt-in `perf` profile)
+├── Dockerfile.dashboard                 # Small stdlib-only image for the Automation Console
+├── docker-compose.yml                   # Selenium Grid (hub + chrome/firefox/edge nodes) + test runner
+├── docker-compose.dashboard.yml         # Automation Console service
+├── docker-compose.autoscale.yml         # Grid autoscaling variant
+├── docker-compose.override.yml.example  # Copy to docker-compose.override.yml for machine-specific port remaps
+├── .env.example                         # Copy to .env (git-ignored) and set DASHBOARD_PASSWORD
+├── pipeline-config.properties           # Master per-site on/off switch for every CI system
+├── test-config.properties               # Per-test on/off switches (applied by TestSelectionListener)
+├── quarantine.properties                # Known-flaky tests (mandatory expiry date)
+├── license-policy.properties            # Allowed / denied dependency licenses
+├── coverage-baseline.properties         # JaCoCo coverage ratchet baseline
 ├── checkstyle.xml                       # Code-quality ruleset, enforced by `mvn verify`
-├── KEYWORD_DRIVEN_TESTING.md            # Deep-dive on the keyword-driven engine (see below)
-├── RECORD_AND_PLAYBACK.md               # Record a session into a keyword test: usage, what is captured, limits
-├── BDD.md                               # Cucumber/Gherkin guide: features, shared steps, tags, hooks, CI
-├── DOCKER.md                            # Selenium Grid setup in detail
+├── spotbugs-exclude.xml                 # SpotBugs / FindSecBugs exclusions
+├── owasp-suppressions.xml               # OWASP dependency-check suppressions
 ├── README.md                            # This file
+├── CONVENTIONS.md                       # Quick "how do I do X here" reference
+├── RUNNING.md                           # How to run everything
+├── ALL_COMMANDS.md                      # Every command and flag
+├── KEYWORD_DRIVEN_TESTING.md            # Deep-dive on the keyword-driven engine
+├── RECORD_AND_PLAYBACK.md               # Record a session into a keyword test
+├── BDD.md                               # Cucumber/Gherkin guide
+├── DOCKER.md                            # Selenium Grid setup in detail
+├── PDF_REPORT.md                        # PDF report options
 │
-├── Scripts/
-│   └── new-site.sh                      # Scaffolds config + suites + all 3 testing styles (standard/keyword/file-driven) for a new site in one command
-│
+├── docs/                                # Topic guides (architecture, testing, CI/CD, dashboard, sharding, ...)
 ├── perf/
-│   └── basic-smoke.jmx                  # JMeter plan for the opt-in `mvn verify -Pperf` response-time smoke check
+│   └── basic-smoke.jmx                  # JMeter plan for the opt-in `mvn verify -Pperf` smoke check
+├── semgrep-rules/                       # Custom Semgrep rules for the dashboard
+├── self-healing-data/                   # Local locator cache (git-ignored; created at run time)
+├── .githooks/
+│   └── pre-commit                       # Installed by Scripts/install-hooks.sh
 │
-├── testng-suites/                       # TestNG suite files
-│   ├── demoqa-smoke.xml                 # demoqa — quick sanity checks (smoke group)
-│   ├── demoqa-regression.xml            # demoqa — full test suite (regression group)
-│   ├── demoqa-accessibility.xml         # demoqa — opt-in axe-core scan (accessibility group)
-│   ├── demoqa-visual.xml                # demoqa — opt-in AShot visual regression (visual group)
-│   ├── saucedemo-smoke.xml              # saucedemo — quick sanity checks
-│   ├── saucedemo-regression.xml         # saucedemo — full test suite
-│   ├── SAHMAT-smoke.xml / SAHMAT-regression.xml   # SAHMAT — keyword-driven login + forgot-password (plus -safari- variants for every site)
-│   ├── mobile-smoke.xml                 # mobile — opt-in Appium smoke check (smoke group)
-│   └── mobile-regression.xml            # mobile — opt-in Appium regression (regression group)
+├── Scripts/                             # Shell/Python tooling (site scaffolding, sharding, API runner, audits, ...)
+│   ├── new-site.sh                      # Scaffolds config + suites + all 3 testing styles for a new site
+│   ├── audit-project.sh                 # Static consistency audit of the whole repo
+│   ├── shard-tests.py                   # Duration-balanced test sharding
+│   └── dashboard/                       # Automation Console (python3 stdlib only) - see docs/dashboard.md
+│
+├── testng-suites/                       # TestNG suite files (<site>-smoke / -regression / -safari-* plus feature suites)
+│   ├── demoqa-smoke.xml                 # demoqa - quick sanity checks (smoke group)
+│   ├── demoqa-regression.xml            # demoqa - full test suite (regression group)
+│   ├── demoqa-accessibility.xml         # demoqa - opt-in axe-core scan (accessibility group)
+│   ├── demoqa-visual.xml                # demoqa - opt-in AShot visual regression (visual group)
+│   ├── saucedemo-smoke.xml              # saucedemo - quick sanity checks
+│   ├── saucedemo-regression.xml         # saucedemo - full test suite
+│   ├── SAHMAT-smoke.xml                 # SAHMAT - keyword-driven login + forgot-password (smoke)
+│   ├── SAHMAT-regression.xml            # SAHMAT - same flows (regression)
+│   ├── bdd.xml                          # Generic Cucumber suite (site chosen by -Dsite)
+│   ├── api-tests.xml                    # REST API suites (api-*.xml: mocked, spec, postman, contracts, security, rate-limit)
+│   ├── mobile-smoke.xml                 # mobile - opt-in Appium smoke check
+│   └── mobile-regression.xml            # mobile - opt-in Appium regression
 │
 └── src/
-    │
-    ├── main/java/com/automation/        # PRODUCTION code — Page Objects + shared framework
-    │   │
-    │   ├── core/                        # SHARED framework — never site-specific
-    │   │   ├── base/
-    │   │   │   ├── BasePage.java        # Parent of every Page Object — shared driver/wait helpers
-    │   │   │   └── DriverProvider.java  # Thread-safe accessor Page Objects use to reach the active WebDriver
-    │   │   ├── config/
-    │   │   │   └── ConfigReader.java    # Reads layered config files
-    │   │   ├── driver/
-    │   │   │   └── DriverFactory.java   # Creates Chrome/Firefox/Edge driver
-    │   │   ├── data/                    # Data-driven testing (Excel/CSV/JSON/YAML/ZIP)
-    │   │   │   ├── DataProvider.java        # TestNG @DataProvider — reads any supported format
-    │   │   │   ├── DataProviderFactory.java # Picks the right file-format reader
-    │   │   │   └── DataRow.java             # One row of test data as a typed object
-    │   │   ├── keyword/                 # Keyword-driven engine — see KEYWORD_DRIVEN_TESTING.md
-    │   │   │   ├── Keyword.java             # Enum of supported actions (CLICK, TYPE, VERIFY_*, ...)
-    │   │   │   ├── KeywordStep.java         # One script row: testCase, step, keyword, locator, data
-    │   │   │   ├── ObjectRepository.java    # Loads `type:value` locators from a .properties file
-    │   │   │   ├── KeywordReader.java       # Reads a script file into ordered steps per test case
-    │   │   │   └── KeywordEngine.java       # Executes a List<KeywordStep> against a live WebDriver
-    │   │   ├── report/
-    │   │   │   ├── ExtentManager.java           # Creates HTML report (singleton)
-    │   │   │   └── AllureEnvironmentWriter.java # Writes environment.properties + categories.json (rules: src/main/resources/categories.json)
-    │   │   ├── utils/
-    │   │   │   ├── HumanActions.java            # Human-like delays on every action
-    │   │   │   ├── ScreenshotUtil.java           # Captures screenshots on pass/failure
-    │   │   │   ├── FailureDiagnostics.java       # Page-source + browser console dump on failure
-    │   │   │   ├── SmartLocator.java             # Tries a primary locator, falls back to alternates
-    │   │   │   ├── AccessibilityUtils.java       # axe-core wrapper — WCAG/GIGW-adjacent scanning
-    │   │   │   └── VisualRegressionUtils.java    # AShot wrapper — baseline capture + pixel-diff
-    │   │   └── selfhealing/                      # Automatic self-healing locators (see docs/architecture.md)
-    │   │       ├── SelfHealingEngine.java        # Auto re-finds a broken locator by DOM similarity
-    │   │       ├── LocatorRepository.java        # Persists known-good element fingerprints across runs
-    │   │       └── ElementFingerprint.java / HealingEvent.java / SelfHealingReportWriter.java / VisualHasher.java
-    │   │
-    │   ├── sites/                       # SITE-SPECIFIC Page Objects only
-    │   │   ├── demoqa/pages/            # 32 Page Objects — Elements, Forms, Widgets, Interactions, Book Store
-    │   │   └── saucedemo/pages/
-    │   │       └── LoginPage.java       # Login page — used by 3 different test styles (see below)
-    │   │
-    │   └── mobile/                      # Mobile (Appium) module — see mobile/README.md
-    │       ├── README.md                # Module-specific setup guide
-    │       ├── core/
-    │       │   ├── AppiumDriverFactory.java  # Creates AndroidDriver/IOSDriver from config
-    │       │   └── BaseMobilePage.java       # Mobile counterpart to BasePage — shared wait helpers
-    │       └── sites/settings/pages/
-    │           └── SettingsHomePage.java     # Example screen object (Android's built-in Settings app)
+    ├── main/
+    │   ├── resources/                   # recorder.js (browser recorder) and Allure categories.json
+    │   └── java/com/automation/         # PRODUCTION code - Page Objects + shared framework
+    │       ├── core/                    # SHARED framework - never site-specific
+    │       │   ├── base/                # BasePage, DriverProvider
+    │       │   ├── config/              # ConfigReader, SiteRegistry
+    │       │   ├── driver/              # DriverFactory and browser/binary helpers
+    │       │   ├── data/                # Data-driven testing (Excel/CSV/JSON/YAML/ZIP, synthetic data)
+    │       │   ├── keyword/             # Keyword-driven engine - see KEYWORD_DRIVEN_TESTING.md
+    │       │   ├── recorder/            # Record & playback - see RECORD_AND_PLAYBACK.md
+    │       │   ├── selfhealing/         # Self-healing locators (see docs/architecture.md)
+    │       │   ├── ai/                  # Optional LLM helpers (failure analysis, locator healing) - docs/AI_FEATURES.md
+    │       │   ├── crawler/             # Site crawler / bug finder
+    │       │   ├── report/              # Extent, Allure environment, PDF report
+    │       │   ├── mail/                # E-mail report - docs/EMAIL_AND_LICENSE.md
+    │       │   ├── telegram/            # Telegram report - docs/TELEGRAM_REPORT.md
+    │       │   ├── license/             # Dependency license scan
+    │       │   ├── tia/                 # Test impact analysis - docs/TEST_IMPACT_ANALYSIS.md
+    │       │   ├── coverage/            # Per-test coverage map
+    │       │   ├── retention/           # Artifact retention cleaner
+    │       │   ├── components/          # Reusable UI components (date picker, modal)
+    │       │   ├── db/                  # Read-only JDBC client
+    │       │   ├── annotations/         # @FrameworkAnnotation (author/category)
+    │       │   ├── exceptions/          # Framework exception types
+    │       │   ├── budget/              # Performance-budget samples
+    │       │   └── utils/               # HumanActions, screenshots, SmartLocator, CAPTCHA, accessibility, visual diff
+    │       ├── sites/                   # SITE-SPECIFIC Page Objects only
+    │       │   ├── demoqa/pages/        # 32 Page Objects - Elements, Forms, Widgets, Interactions, Book Store
+    │       │   └── saucedemo/pages/     # LoginPage - used by 3 different test styles
+    │       ├── mobile/                  # Mobile (Appium) module - see mobile/README.md
+    │       └── template/                # TemplatePage - worked example of every convention
     │
     └── test/
         ├── java/com/automation/
-        │   ├── sites/
-        │   │   ├── core/
-        │   │   │   ├── BaseTest.java            # Opens/closes browser per test
-        │   │   │   └── KeywordTestBase.java     # extends BaseTest — adds runKeywordTestCase(...)
-        │   │   ├── listeners/                   # SHARED TestNG listeners
-        │   │   │   ├── TestListener.java        # Connects results to Extent + Allure
-        │   │   │   ├── RetryAnalyzer.java        # Retries a failed test up to retry.count times
-        │   │   │   └── RetryListener.java        # Auto-attaches RetryAnalyzer to every @Test
-        │   │   ├── demoqa/tests/                 # 34 test classes, including:
-        │   │   │   │                             #   BookStoreApiTest        — REST, no browser
-        │   │   │   │                             #   BookStoreApplicationTest — full UI E2E
-        │   │   │   │                             #   KeywordDrivenTextBoxTest — keyword-driven port
-        │   │   │   │                             #   AccessibilityTest       — axe-core scan
-        │   │   │   │                             #   VisualRegressionTest    — AShot pixel-diff
-        │   │   └── saucedemo/tests/
-        │   │       ├── LoginTest.java            # Classic hardcoded-values UI test
-        │   │       ├── LoginDataDrivenTest.java  # Same flow, values sourced from DataProvider
-        │   │       └── KeywordDrivenLoginTest.java # Same flow again, scripted as keyword rows (no Java per case)
-        │   │
-        │   └── mobile/                          # Mobile test classes — mirrors sites/ above
-        │       ├── core/
-        │       │   └── MobileBaseTest.java      # Opens/closes the Appium driver per test
-        │       └── sites/settings/tests/
-        │           └── SettingsHomeTest.java    # Example test against the Settings screen object
-        │
+        │   ├── sites/                   # Site tests and shared TestNG plumbing
+        │   │   ├── core/                # BaseTest, KeywordTestBase, BaseApiTest
+        │   │   ├── listeners/           # TestListener, RetryListener/RetryAnalyzer, quarantine, post-run report listener
+        │   │   ├── demoqa/              # 39 test classes under tests/ (plus api/, perf/, core/)
+        │   │   ├── saucedemo/tests/     # Classic, data-driven, keyword-driven and recorded login tests
+        │   │   ├── sahmat/tests/        # Keyword-driven login + forgot-password
+        │   │   ├── jsonplaceholder/     # Public REST API example (tests/ and perf/)
+        │   │   └── apitest/tests/       # No-code API spec runner
+        │   ├── core/                    # Test-scope framework: api, contract, mock, perf, budget, verify, quarantine, db, ...
+        │   ├── bdd/                     # Cucumber hooks, runner, steps
+        │   ├── mobile/                  # Mobile test classes - mirrors sites/
+        │   └── template/                # TemplateTest - worked example (never runs)
         └── resources/
-            ├── logging.properties            # Silences noisy Selenium/CDP warnings
-            ├── allure.properties
-            ├── config/
-            │   ├── global.properties             # Shared defaults for all sites
-            │   ├── demoqa.properties             # demoqa-specific overrides (URL, timeout)
-            │   ├── saucedemo.properties          # saucedemo-specific overrides
-            │   ├── mobile.properties.example     # Copy to mobile.properties, run with -Dsite=mobile
-            │   └── _TEMPLATE.properties.example  # Copy this when adding a new site
-            ├── objectrepository/
-            │   ├── demoqa.properties          # Keyword-engine locators for the Text Box flow
-            │   └── saucedemo.properties       # Keyword-engine locators: `saucedemo.login.username=id:user-name`
-            └── testdata/
-                ├── login.csv / .json / .xlsx / .yaml / .zip   # Same data, 5 formats — DataProvider reads any
-                └── keyword/
-                    ├── saucedemo_login_keywords.csv     # Scripted login test cases for the keyword engine
-                    └── demoqa_textbox_keywords.csv       # Scripted Text Box test cases for the keyword engine
+            ├── config/                  # global.properties + one <site>.properties per site (+ .example templates)
+            ├── objectrepository/        # Keyword-engine locators per site
+            ├── testdata/                # login.csv/.json/.xlsx/.yaml/.zip plus keyword/ CSV scripts
+            ├── features/                # Cucumber .feature files
+            ├── apitests/                # No-code API specs (YAML/JSON/CSV)
+            ├── schemas/                 # JSON schemas for API response validation
+            ├── contracts/               # Consumer contracts (Pact-compatible)
+            ├── i18n/                    # Message bundles
+            ├── META-INF/services/       # ServiceLoader registration of TestNG listeners
+            ├── visual-baselines/        # AShot baselines
+            ├── log4j2.xml               # Logging backend config
+            ├── logging.properties       # Silences noisy Selenium/CDP warnings
+            └── allure.properties
 ```
 
 > [!NOTE]
@@ -296,7 +293,7 @@ flowchart LR
 
     subgraph WEB["🌐 sites — browser tests"]
         direction TB
-        DQ["demoqa<br/>32 pages · 35 tests"]
+        DQ["demoqa<br/>32 pages · 39 tests"]
         SD["saucedemo<br/>3 test styles"]
         DQ ~~~ SD
     end

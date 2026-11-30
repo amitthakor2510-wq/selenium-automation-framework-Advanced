@@ -1271,17 +1271,17 @@ report:
         mkdir -p target/allure-results/_empty
       fi
     - |
-      if ! wget -q -O allure-2.27.0.tgz https://github.com/allure-framework/allure2/releases/download/2.27.0/allure-2.27.0.tgz; then
+      if ! wget -q -O allure-2.39.0.tgz https://github.com/allure-framework/allure2/releases/download/2.39.0/allure-2.39.0.tgz; then
         echo "ERROR: failed to download Allure CLI (check runner internet access / DNS / proxy)."
         exit 1
       fi
     - |
-      if [ ! -s allure-2.27.0.tgz ]; then
+      if [ ! -s allure-2.39.0.tgz ]; then
         echo "ERROR: downloaded Allure CLI archive is empty (likely blocked/rate-limited)."
         exit 1
       fi
     - mkdir -p allure-cli
-    - tar -xzf allure-2.27.0.tgz -C allure-cli --strip-components=1
+    - tar -xzf allure-2.39.0.tgz -C allure-cli --strip-components=1
     - export PATH="$PWD/allure-cli/bin:$PATH"
     - mkdir -p public/allure-report
     # Pull the previously-published report's history/ folder from GitLab Pages so the
