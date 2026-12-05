@@ -1,0 +1,5 @@
+"BROKEN","EPIC","FAILED","FEATURE","PASSED","SKIPPED","STORY","UNKNOWN"
+"0","","0","SauceDemo login","2","0","Invalid credentials are rejected","0"
+"0","","0","SauceDemo login (no-code steps)","1","0","Valid user reaches the product list","0"
+"0","","0","SauceDemo login (no-code steps)","1","0","Wrong password shows an error","0"
+"0","","0","SauceDemo login","1","0","Valid user can log in","0"

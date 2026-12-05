@@ -1,0 +1,1 @@
+[{"uid":"c09ca2d645c956ab","name":"Create a post","time":{"start":1796466468147,"stop":1796466471516,"duration":3369},"status":"passed","severity":"normal"},{"uid":"4c21ce8ccc7c2322","name":"Fetch a single post","time":{"start":1796466468149,"stop":1796466471508,"duration":3359},"status":"passed","severity":"normal"}]

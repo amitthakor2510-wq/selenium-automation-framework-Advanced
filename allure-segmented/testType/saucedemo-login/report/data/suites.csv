@@ -1,0 +1,4 @@
+"DESCRIPTION","DURATION IN MS","NAME","PARENT SUITE","START TIME","STATUS","STOP TIME","SUB SUITE","SUITE","TEST CLASS","TEST METHOD"
+"","1732","Invalid credentials are rejected","","2026-12-05","passed","2026-12-05","","SauceDemo login","Invalid credentials are rejected",""
+"","2693","Invalid credentials are rejected","","2026-12-05","passed","2026-12-05","","SauceDemo login","Invalid credentials are rejected",""
+"","2941","Valid user can log in","","2026-12-05","passed","2026-12-05","","SauceDemo login","Valid user can log in",""

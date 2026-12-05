@@ -1,0 +1,182 @@
+[
+  {
+    "run_id": "44714434660",
+    "event": "schedule",
+    "timestamp": "2026-11-20T09:59:28Z",
+    "coverage_pct": 53.55,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "44889792209",
+    "event": "schedule",
+    "timestamp": "2026-11-21T09:34:27Z",
+    "coverage_pct": 53.54,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "45008236755",
+    "event": "schedule",
+    "timestamp": "2026-11-22T09:40:05Z",
+    "coverage_pct": 53.54,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "45157106526",
+    "event": "schedule",
+    "timestamp": "2026-11-23T10:38:09Z",
+    "coverage_pct": 53.54,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "45391921143",
+    "event": "schedule",
+    "timestamp": "2026-11-24T12:21:39Z",
+    "coverage_pct": 53.54,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "45600793680",
+    "event": "schedule",
+    "timestamp": "2026-11-25T11:08:22Z",
+    "coverage_pct": 53.54,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "45803511520",
+    "event": "schedule",
+    "timestamp": "2026-11-26T10:45:24Z",
+    "coverage_pct": null,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "45984366969",
+    "event": "schedule",
+    "timestamp": "2026-11-27T10:47:26Z",
+    "coverage_pct": 10.91,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "46133298044",
+    "event": "schedule",
+    "timestamp": "2026-11-28T10:08:05Z",
+    "coverage_pct": 53.54,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "46250537806",
+    "event": "schedule",
+    "timestamp": "2026-11-29T10:13:05Z",
+    "coverage_pct": 53.54,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "46365898072",
+    "event": "push",
+    "timestamp": "2026-11-30T06:31:29Z",
+    "coverage_pct": 53.55,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "46381516284",
+    "event": "push",
+    "timestamp": "2026-11-30T08:33:09Z",
+    "coverage_pct": 53.54,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "46408611464",
+    "event": "schedule",
+    "timestamp": "2026-11-30T11:26:42Z",
+    "coverage_pct": 53.54,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "46720978847",
+    "event": "schedule",
+    "timestamp": "2026-12-01T19:04:14Z",
+    "coverage_pct": 53.55,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "47001138969",
+    "event": "schedule",
+    "timestamp": "2026-12-03T00:16:25Z",
+    "coverage_pct": 53.54,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "47255824238",
+    "event": "schedule",
+    "timestamp": "2026-12-04T03:05:13Z",
+    "coverage_pct": 53.55,
+    "self_healing_count": 0,
+    "flaky_count": 2,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "47502358060",
+    "event": "push",
+    "timestamp": "2026-12-05T09:11:59Z",
+    "coverage_pct": 53.74,
+    "self_healing_count": 0,
+    "flaky_count": 0,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "47503779457",
+    "event": "push",
+    "timestamp": "2026-12-05T09:28:58Z",
+    "coverage_pct": 53.78,
+    "self_healing_count": 0,
+    "flaky_count": 0,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "47505492328",
+    "event": "push",
+    "timestamp": "2026-12-05T09:49:28Z",
+    "coverage_pct": 53.77,
+    "self_healing_count": 0,
+    "flaky_count": 0,
+    "tia_impacted_pct": null
+  },
+  {
+    "run_id": "47509407054",
+    "event": "schedule",
+    "timestamp": "2026-12-05T10:31:23Z",
+    "coverage_pct": 53.77,
+    "self_healing_count": 0,
+    "flaky_count": 0,
+    "tia_impacted_pct": null
+  }
+]
