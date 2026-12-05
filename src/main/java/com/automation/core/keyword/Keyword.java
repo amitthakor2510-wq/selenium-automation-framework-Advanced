@@ -17,7 +17,7 @@ import java.util.Locale;
 public enum Keyword {
     NAVIGATE,             // testData = path relative to site base URL (or absolute http(s) URL)
     CLICK,                // locator required
-    TYPE,                 // locator + testData required (human-paced typing)
+    TYPE,                 // locator + testData required (human-paced typing; replaces any existing content)
     SET_TEXT,              // locator + testData required (instant — clear() + sendKeys(), no pacing)
     CLEAR,                 // locator required
     SELECT_BY_TEXT,        // locator + testData required (dropdown <select>)

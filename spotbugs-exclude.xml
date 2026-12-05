@@ -29,4 +29,14 @@
     <Bug pattern="COMMAND_INJECTION"/>
   </Match>
 
+  <!-- ProcessRunner is the shared "run a command with a timeout" helper that GitDiffReader (and the
+       Newman runner) now go through, so the same finding is reported at its single ProcessBuilder
+       call. It never uses a shell: it takes the program and arguments as a List and passes them
+       straight to the OS. The callers decide what goes in that list (a fixed "git"/"newman" plus
+       validated arguments - see the GitDiffReader note above). Excluded for this one pattern only. -->
+  <Match>
+    <Class name="com.automation.core.utils.ProcessRunner"/>
+    <Bug pattern="COMMAND_INJECTION"/>
+  </Match>
+
 </FindBugsFilter>

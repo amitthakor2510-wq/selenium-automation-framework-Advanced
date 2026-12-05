@@ -8,6 +8,7 @@ import io.qameta.allure.model.Parameter;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.support.ui.WebDriverWait;
@@ -125,6 +126,33 @@ public final class HumanActions {
             typeSecret(driver, locator, text);
         } else {
             typeVisible(driver, locator, text);
+        }
+    }
+
+    /**
+     * Like {@link #type}, but empties the field first so the result is exactly {@code text}, never
+     * "whatever was already there + text". Use it for form entry where the field must hold only the
+     * given value (login forms): a browser can hand a field back with a previous value in it (form
+     * restoration / autofill - seen on Safari, which reuses one session for the whole run), and
+     * plain {@code sendKeys} then appends and the credentials come out wrong.
+     */
+    public static void replaceText(WebDriver driver, By locator, String text) {
+        clearIfPossible(driver, locator);
+        type(driver, locator, text);
+    }
+
+    /** Same as {@link #replaceText} but the value is always masked in the report. */
+    public static void replaceTextSecret(WebDriver driver, By locator, String text) {
+        clearIfPossible(driver, locator);
+        typeSecret(driver, locator, text);
+    }
+
+    /** Clears a text field; a field that cannot be cleared (file input, read-only) is left alone. */
+    private static void clearIfPossible(WebDriver driver, By locator) {
+        try {
+            waitFor(driver, locator).clear();
+        } catch (WebDriverException ignored) {
+            // e.g. InvalidElementStateException on <input type=file>: nothing to clear, type as usual
         }
     }
 

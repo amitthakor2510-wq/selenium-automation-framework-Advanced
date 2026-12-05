@@ -177,10 +177,12 @@ public class KeywordEngine {
      */
     private void typeInto(KeywordStep step) {
         By target = locator(step);
+        // TYPE replaces the field's content (clear, then human-paced typing) rather than appending to
+        // it, so a field the browser handed back pre-filled cannot corrupt the value (seen on Safari).
         if (SensitiveData.isSensitiveName(step.getLocatorKey())) {
-            HumanActions.typeSecret(driver, target, step.getTestData());
+            HumanActions.replaceTextSecret(driver, target, step.getTestData());
         } else {
-            HumanActions.type(driver, target, step.getTestData());
+            HumanActions.replaceText(driver, target, step.getTestData());
         }
     }
 

@@ -22,8 +22,10 @@ public class LoginPage extends BasePage {
     }
 
     public void login(String username, String password) {
-        HumanActions.type(driver, usernameField, username);
-        HumanActions.type(driver, passwordField, password);
+        // replaceText, not type: the fields must hold exactly these values even if the browser
+        // handed them back pre-filled from an earlier test (Safari's single long-lived session).
+        HumanActions.replaceText(driver, usernameField, username);
+        HumanActions.replaceText(driver, passwordField, password);
         HumanActions.click(driver, loginButton);
     }
 
