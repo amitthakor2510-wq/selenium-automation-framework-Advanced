@@ -487,6 +487,7 @@ test:
       - target/videos/
       - target/self-healing/
       - target/gate/
+      - target/pdf-reports/
     reports:
       # NOTE: each matrix instance's own target/surefire-reports/testng-results.xml
       # lands at the same path, so GitLab's artifact merge keeps only one
@@ -1527,6 +1528,48 @@ test-gate:
     - if: '$CI_COMMIT_BRANCH || $CI_MERGE_REQUEST_IID'
   script:
     - bash Scripts/test-gate.sh check
+
+# ================================================================
+# E-mail report (opt-in) - ONE consolidated e-mail for the whole pipeline
+# ================================================================
+# docs/EMAIL_AND_LICENSE.md documents this job; it was never defined here (only the Jenkinsfile and
+# GitHub workflow had it), so setting EMAIL_REPORT_ENABLED on GitLab did nothing. Runs EmailReportCli
+# (-Pemail-report): per-leg counts from target/gate/*.txt, the license summary, and the PDF / Extent
+# reports attached (size-capped). It sits in the last stage next to `test-gate` and runs `when: always`,
+# so the mail still goes out when the gate is about to fail the pipeline - which is exactly when it
+# matters - and allow_failure means a mail problem can never turn the pipeline red.
+# Enable: CI/CD variable EMAIL_REPORT_ENABLED=true plus EMAIL_SMTP_HOST, EMAIL_SMTP_USERNAME,
+# EMAIL_SMTP_PASSWORD (Masked), EMAIL_FROM, EMAIL_TO; optional EMAIL_SMTP_PORT, EMAIL_SMTP_SECURITY,
+# EMAIL_SENDON. Try it without a mail server: also set EMAIL_DRYRUN=true (writes target/email/*.eml).
+email-report:
+  stage: gate
+  interruptible: true
+  allow_failure: true
+  when: always
+  cache: []
+  variables:
+    GIT_CLEAN_FLAGS: -ffdx
+  needs:
+    - job: test
+      optional: true
+      artifacts: true
+    - job: api-tests
+      optional: true
+      artifacts: true
+    - job: bdd-tests
+      optional: true
+      artifacts: true
+  rules:
+    - if: '$EMAIL_REPORT_ENABLED == "true" && ($CI_COMMIT_BRANCH || $CI_MERGE_REQUEST_IID)'
+      when: always
+  script:
+    - mvn -B -ntp -q test-compile exec:java@email-report -Pemail-report -Demail.enabled=true -Demail.results.dir=target/surefire-reports
+  artifacts:
+    name: "email-report-$CI_COMMIT_REF_SLUG"
+    when: always
+    expire_in: 7 days
+    paths:
+      - target/email/
 
 # ================================================================
 # Shard duration history (report-only)

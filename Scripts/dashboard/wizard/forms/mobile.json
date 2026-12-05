@@ -68,6 +68,15 @@
       "help": "Leave empty to use the first connected device."
     },
     {
+      "id": "deviceId",
+      "label": "Device id (only if several are connected)",
+      "type": "text",
+      "required": false,
+      "pattern": "^[A-Za-z0-9._:-]{1,80}$",
+      "example": "emulator-5554",
+      "help": "The id shown by `adb devices`. Leave empty to use the only connected device."
+    },
+    {
       "id": "platformVersion",
       "label": "Phone software version",
       "type": "text",

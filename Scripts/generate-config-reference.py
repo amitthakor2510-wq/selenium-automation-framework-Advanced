@@ -5,6 +5,7 @@ scanning src/main/java, so the reference cannot drift from the code.
 
 A "key" is a string literal passed to:
     ConfigReader.get / getNonBlank / getInt / getBoolean ("key" [, default])
+    target("key")  - AppiumDriverFactory's private wrapper around ConfigReader.get (an empty -D value wins)
     System.getProperty / Boolean.getBoolean / Integer.getInteger / Long.getLong ("key" [, default])
 Each key can be set as  -Dkey=value  on the Maven command line, or as `key=value` in
 src/test/resources/config/global.properties or <site>.properties (ConfigReader layers them).
@@ -29,6 +30,7 @@ OUT = ROOT / "docs" / "configuration-reference.md"
 
 CALL = re.compile(
     r'\b(ConfigReader\.(?:get|getNonBlank|getInt|getBoolean)'
+    r'|(?<![\w.])target'  # AppiumDriverFactory.target("key"): a ConfigReader.get wrapper, not a method call on an object
     r'|System\.getProperty|Boolean\.getBoolean|Integer\.getInteger|Long\.getLong)'
     r'\(\s*"([A-Za-z0-9][A-Za-z0-9_.\-]*)"\s*(?=[,)])'
     # Optional literal default, only when it is the whole second argument. A default that is itself an
@@ -55,7 +57,7 @@ def scan():
                 continue
             entry = found[key]
             entry["files"].add(rel)
-            entry["via"].add("-D / config" if accessor.startswith("ConfigReader") else "-D")
+            entry["via"].add("-D / config" if accessor.startswith(("ConfigReader", "target")) else "-D")
             if default is not None:
                 default = default.strip()
                 if re.fullmatch(r'"[^"]*"|-?\d+(\.\d+)?[LlFfDd]?|true|false|null', default):

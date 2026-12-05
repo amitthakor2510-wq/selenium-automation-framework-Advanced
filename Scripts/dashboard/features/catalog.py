@@ -142,11 +142,11 @@ STATIC = [
     # AI & discovery
     F("bug-crawler", "AI & discovery", "Bug crawler (web)",
       "Crawls a site, finds broken links/images, console errors, accessibility issues; optional AI review.",
-      ["{mvn}", "-B", "-q", "-Pbug-crawler", "exec:java@bug-crawler"], options=CRAWLER_OPTS, globals=True,
+      ["{mvn}", "-B", "-ntp", "-Pbug-crawler", "test-compile", "exec:java@bug-crawler"], options=CRAWLER_OPTS, globals=True,
       artifacts=["target/crawler"], timeout=40, needs=["internet"]),
     F("mobile-bug-crawler", "AI & discovery", "Bug crawler (mobile app)",
       "Explores the Android app screens through Appium. Needs Appium + a device/emulator.",
-      ["{mvn}", "-B", "-q", "-Pmobile-bug-crawler", "exec:java@mobile-bug-crawler", "-Dsite=mobile"],
+      ["{mvn}", "-B", "-ntp", "-Pmobile-bug-crawler", "test-compile", "exec:java@mobile-bug-crawler", "-Dsite=mobile"],
       options=[opt("mobile.platform", "Phone type", "enum", values=["android", "ios"],
                    help="Optional. Leave untouched to use config/mobile.properties."),
                opt("mobile.app.package", "App package name (already installed)", "pkg", example="com.mycompany.shop",

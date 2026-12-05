@@ -54,7 +54,12 @@ _HINTS = [
     (r"NoSuchElementException|no such element|Unable to locate element|TimeoutException.*(visib|clickab|presence)",
      "A button or field the test looks for was not found on the page. Re-check the locators (id/css/xpath) and that the page "
      "finished loading; adding a 'wait for visible' step usually helps."),
-    (r"Appium|4723|NoSuchDriverException|Could not start a new session|UiAutomator2",
+    (r"ClassNotFoundException|NoClassDefFoundError|Could not find or load main class|"
+     r"An exception occurred while executing the Java class\. com\.automation",
+     "The framework's classes were not built yet (or the build is out of date). Run `mvn test-compile` once in the "
+     "project folder, then start the run again."),
+    (r"Appium|NoSuchDriverException|Could not start a new session|UiAutomator2|Cannot find app|Unable to find a device|"
+     r"session failed to start",
      "The mobile device could not be reached. Start the Appium server and the emulator/phone, then check the app package or app file."),
     (r"\b401\b|Unauthorized|\b403\b|Forbidden",
      "The server refused the request. Check the login or token (saved secret) and that it has permission for these calls."),
@@ -84,6 +89,9 @@ def diagnose(text):
     """Plain-language hints for the usual causes, from log text. Always safe on any input."""
     if not isinstance(text, str) or not text:
         return []
+    # The first line of run.log is the echoed command ("$ mvn ... -Dappium.server.url=http://127.0.0.1:4723 ...").
+    # Matching hints against it made every mobile run look like an Appium problem, whatever really failed.
+    text = "\n".join(line for line in text.splitlines() if not line.startswith("$ "))
     out = []
     for pattern, hint in _HINTS:
         if re.search(pattern, text, re.I) and hint not in out:

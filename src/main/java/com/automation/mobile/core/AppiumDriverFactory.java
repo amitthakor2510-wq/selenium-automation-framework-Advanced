@@ -59,19 +59,43 @@ public final class AppiumDriverFactory {
         };
     }
 
+    /**
+     * Like {@link ConfigReader#get(String, String)}, except that a -D system property that is set to an
+     * EMPTY value still wins over config/mobile.properties. ConfigReader treats an empty -D value as
+     * "not set", which is right for most keys, but here an empty value is the only way for the dashboard
+     * to say "no activity / no app file for this run" instead of inheriting the demo values shipped in
+     * mobile.properties (package com.android.settings, activity .Settings) — which would otherwise be
+     * applied to the user's own app and fail or open the wrong screen.
+     */
+    private static String target(String key) {
+        String sys = System.getProperty(key);
+        return sys != null ? sys.trim() : ConfigReader.get(key, "").trim();
+    }
+
     private static RemoteWebDriver createAndroidDriver(String serverUrl) {
         UiAutomator2Options options = new UiAutomator2Options();
         options.setDeviceName(ConfigReader.get("mobile.device.name", "emulator-5554"));
         options.setAutomationName("UiAutomator2");
 
-        String appPath = ConfigReader.get("mobile.app.path", "");
+        String udid = ConfigReader.get("mobile.device.udid", "").trim();
+        if (!udid.isEmpty()) {
+            options.setUdid(udid);
+        }
+
+        String appPath = target("mobile.app.path");
         if (!appPath.isEmpty()) {
-            options.setApp(new File(appPath).getAbsolutePath());
+            File appFile = new File(appPath).getAbsoluteFile();
+            if (!appFile.isFile()) {
+                // Appium would fail much later with a vague "Cannot find app" session error.
+                throw new DriverInitializationException("[AppiumDriverFactory] mobile.app.path does not point "
+                    + "to a file on this computer: " + appFile);
+            }
+            options.setApp(appFile.getPath());
         } else {
             // Testing an already-installed app by package/activity instead of
             // installing a fresh .apk — set these instead of mobile.app.path.
-            String appPackage = ConfigReader.get("mobile.app.package", "");
-            String appActivity = ConfigReader.get("mobile.app.activity", "");
+            String appPackage = target("mobile.app.package");
+            String appActivity = target("mobile.app.activity");
             if (!appPackage.isEmpty()) {
                 options.setAppPackage(appPackage);
             }
@@ -111,9 +135,19 @@ public final class AppiumDriverFactory {
         XCUITestOptions options = new XCUITestOptions();
         options.setDeviceName(ConfigReader.get("mobile.device.name", "iPhone Simulator"));
 
-        String appPath = ConfigReader.get("mobile.app.path", "");
+        String iosUdid = ConfigReader.get("mobile.device.udid", "").trim();
+        if (!iosUdid.isEmpty()) {
+            options.setUdid(iosUdid);
+        }
+
+        String appPath = target("mobile.app.path");
         if (!appPath.isEmpty()) {
-            options.setApp(new File(appPath).getAbsolutePath());
+            File appFile = new File(appPath).getAbsoluteFile();
+            if (!appFile.exists()) {
+                throw new DriverInitializationException("[AppiumDriverFactory] mobile.app.path does not exist "
+                    + "on this computer: " + appFile);
+            }
+            options.setApp(appFile.getPath());
         } else {
             // iOS/XCUITest has no package+activity equivalent to Android's
             // already-installed-app targeting — mobile.app.path is the only
@@ -178,10 +212,24 @@ public final class AppiumDriverFactory {
         }
         throw new DriverInitializationException(
             "[AppiumDriverFactory] " + platformLabel + " session failed to start after "
-                + SESSION_CREATION_MAX_ATTEMPTS + " attempts. If this happens consistently (not just"
+                + SESSION_CREATION_MAX_ATTEMPTS + " attempts. Last error: " + firstLine(lastFailure.getMessage())
+                + ". If this happens consistently (not just"
                 + " occasionally right after emulator/simulator boot), the underlying cause is a real"
                 + " Appium/device problem, not a settling race — check appium.log.",
             lastFailure);
+    }
+
+    /** First non-empty line of an Appium error (the rest is Selenium build/driver info). */
+    private static String firstLine(String message) {
+        if (message == null) {
+            return "(no message)";
+        }
+        for (String line : message.split("\\R")) {
+            if (!line.isBlank()) {
+                return line.trim();
+            }
+        }
+        return "(no message)";
     }
 
     private static URL toUrl(String serverUrl) {

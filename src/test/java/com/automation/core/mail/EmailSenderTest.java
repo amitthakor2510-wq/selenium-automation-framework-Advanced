@@ -274,4 +274,34 @@ class EmailSenderTest {
         assertTrue(TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start) < 10, "must not hang");
         assertTrue(e.getMessage().contains("failed"), e.getMessage());
     }
+
+    // ---- attachment content types --------------------------------------------------------------
+
+    @Test
+    void attachmentContentTypeFollowsTheFileName() {
+        assertEquals("application/pdf", EmailSender.contentTypeFor("Run-Report.PDF"));
+        assertEquals("application/zip", EmailSender.contentTypeFor("extent-reports.zip"));
+        assertTrue(EmailSender.contentTypeFor("index.html").startsWith("text/html"));
+        assertEquals("application/octet-stream", EmailSender.contentTypeFor("data.bin"));
+        assertEquals("application/octet-stream", EmailSender.contentTypeFor(null));
+    }
+
+    @Test
+    void aPdfAttachmentIsSentAsApplicationPdf(@TempDir Path dir) throws Exception {
+        Map<String, String> m = base(dir);
+        m.put("email.dryRun", "true");
+        Path pdf = dir.resolve("report.pdf");
+        Files.writeString(pdf, "%PDF-1.4 test");
+
+        EmailSender.send(settings(m), "subject", "plain", "<b>html</b>",
+            List.of(new EmailAttachments.Item(pdf, "report.pdf")));
+
+        Path eml;
+        try (Stream<Path> files = Files.list(dir.resolve("eml"))) {
+            eml = files.findFirst().orElseThrow();
+        }
+        String raw = Files.readString(eml, StandardCharsets.ISO_8859_1);
+        assertTrue(raw.contains("Content-Type: application/pdf"), raw);
+        assertFalse(raw.contains("application/octet-stream"), raw);
+    }
 }

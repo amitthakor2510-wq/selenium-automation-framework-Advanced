@@ -151,7 +151,7 @@ jobs:
     timeout-minutes: 20   # default is 360; a hung browser/emulator would otherwise burn 6h of runner time
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -186,7 +186,7 @@ jobs:
     timeout-minutes: 15   # default is 360; a hung browser/emulator would otherwise burn 6h of runner time
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -220,7 +220,7 @@ jobs:
     timeout-minutes: 20   # default is 360; a hung browser/emulator would otherwise burn 6h of runner time
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -246,7 +246,7 @@ jobs:
       # gate's `jacoco-exec-*` download pattern picks it up.
       - name: Upload JaCoCo exec (unit tests)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: jacoco-exec-unit
           path: target/jacoco.exec
@@ -278,7 +278,7 @@ jobs:
     continue-on-error: true
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -293,7 +293,7 @@ jobs:
 
       - name: Upload test reports on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-unit-test-reports
           path: |
@@ -323,7 +323,7 @@ jobs:
     timeout-minutes: 20   # default is 360; a hung browser/emulator would otherwise burn 6h of runner time
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Full history (not the default shallow clone) — TIA diffs against
           # the PR's base branch, which a shallow checkout wouldn't have.
@@ -346,7 +346,7 @@ jobs:
 
       - name: Upload TIA report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-impact-analysis
           path: target/tia/
@@ -385,7 +385,7 @@ jobs:
         site: ${{ fromJSON(needs.matrix-setup.outputs.sites) }}
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -408,7 +408,7 @@ jobs:
 
       - name: Upload per-site coverage map
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-map-${{ matrix.site }}
           path: |
@@ -456,7 +456,7 @@ jobs:
       mobile-enabled: ${{ steps.enabled.outputs.mobile }}
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # The master site on/off switch — pipeline-config.properties at the
       # repo root — is read ONCE here via Scripts/enabled-sites.sh (the
@@ -613,7 +613,7 @@ jobs:
       matrix: ${{ fromJSON(needs.matrix-setup.outputs.matrix) }}
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -629,7 +629,7 @@ jobs:
       # macOS (no WebDriverManager download), so this cache is simply
       # unused (and harmless) on that leg.
       - name: Cache WebDriverManager binaries
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.wdm
           key: wdm-${{ runner.os }}-${{ matrix.browser }}
@@ -853,7 +853,7 @@ jobs:
 
       - name: Upload Allure Results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: allure-results-${{ matrix.site }}-${{ matrix.browser }}${{ matrix.leg }}
           path: target/allure-results/
@@ -861,7 +861,7 @@ jobs:
 
       - name: Upload Extent + Surefire Artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           # github.ref_name would be "<PR_NUMBER>/merge" on pull_request
           # events — a slash, which upload-artifact rejects outright
@@ -899,7 +899,7 @@ jobs:
 
       - name: Upload class durations
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: shard-timing-${{ matrix.site }}-${{ matrix.browser }}${{ matrix.leg }}
           path: target/shard-timing/
@@ -908,7 +908,7 @@ jobs:
 
       - name: Upload test gate marker
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gate-${{ matrix.site }}-${{ matrix.browser }}${{ matrix.leg }}
           path: target/gate/
@@ -923,7 +923,7 @@ jobs:
       # covered this run" without inflating the merge step for no benefit.
       - name: Upload JaCoCo exec (chrome leg only)
         if: always() && matrix.browser == 'chrome'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: jacoco-exec-${{ matrix.site }}${{ matrix.leg }}
           path: target/jacoco.exec
@@ -947,10 +947,10 @@ jobs:
     continue-on-error: true
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Download class durations
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         continue-on-error: true
         with:
           pattern: shard-timing-*
@@ -972,7 +972,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload merged history
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: shard-durations
           path: testng-suites/shard-durations.json
@@ -1003,7 +1003,7 @@ jobs:
       RP_API_KEY: ${{ secrets.RP_API_KEY }}
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -1086,7 +1086,7 @@ jobs:
       # these up automatically without needing a separate download step.
       - name: Upload Allure Results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: allure-results-mobile
           path: target/allure-results/
@@ -1094,7 +1094,7 @@ jobs:
 
       - name: Upload Extent + Surefire Artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           # See the matching comment in the `test` job above — github.ref_name
           # contains a slash on pull_request events, github.run_id doesn't.
@@ -1116,7 +1116,7 @@ jobs:
       # not just whatever the two browser suites happen to touch.
       - name: Upload JaCoCo exec
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: jacoco-exec-mobile
           path: target/jacoco.exec
@@ -1151,7 +1151,7 @@ jobs:
     timeout-minutes: 20   # default is 360; a hung browser/emulator would otherwise burn 6h of runner time
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -1163,7 +1163,7 @@ jobs:
         run: mvn -B compile
 
       - name: Download JaCoCo exec files (all jobs)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: jacoco-exec-*
           path: target/jacoco-raw
@@ -1188,7 +1188,7 @@ jobs:
 
       - name: Upload merged coverage report
         if: steps.merge.outputs.have_data == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: jacoco-merged-report
           path: target/site/jacoco/
@@ -1207,7 +1207,7 @@ jobs:
 
       - name: Upload coverage summary
         if: always() && steps.merge.outputs.have_data == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-summary
           path: target/coverage-summary.json
@@ -1266,7 +1266,7 @@ jobs:
         suite: [ accessibility, visual ]
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -1308,7 +1308,7 @@ jobs:
 
       - name: Upload Allure Results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: allure-results-demoqa-${{ matrix.suite }}
           path: target/allure-results/
@@ -1316,7 +1316,7 @@ jobs:
 
       - name: Upload Extent + Surefire Artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           # See the matching comment in the `test` job above — github.ref_name
           # contains a slash on pull_request events, github.run_id doesn't.
@@ -1352,7 +1352,7 @@ jobs:
       sites: ${{ steps.sites.outputs.sites }}
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Find browser sites that are switched off
         id: sites
@@ -1380,7 +1380,7 @@ jobs:
         site: ${{ fromJSON(needs.nightly-sites-setup.outputs.sites) }}
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -1416,7 +1416,7 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: nightly-all-sites-${{ matrix.site }}-${{ github.run_id }}
           path: |
@@ -1463,7 +1463,7 @@ jobs:
             suiteFile: testng-suites/api-tests-jsonplaceholder.xml
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -1495,7 +1495,7 @@ jobs:
 
       - name: Upload test gate marker
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gate-${{ matrix.site }}-api
           path: target/gate/
@@ -1504,7 +1504,7 @@ jobs:
 
       - name: Upload Allure Results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: allure-results-${{ matrix.site }}-api
           path: target/allure-results/
@@ -1512,7 +1512,7 @@ jobs:
 
       - name: Upload Extent + Surefire Artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-results-${{ matrix.site }}-api-${{ github.run_id }}
           path: |
@@ -1530,7 +1530,7 @@ jobs:
       # coverage-gate's `jacoco-exec-*` download pattern picks it up.
       - name: Upload JaCoCo exec
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: jacoco-exec-${{ matrix.site }}-api
           path: target/jacoco.exec
@@ -1556,7 +1556,7 @@ jobs:
         site: [ saucedemo, jsonplaceholder ]
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -1587,7 +1587,7 @@ jobs:
 
       - name: Upload test gate marker
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gate-${{ matrix.site }}-bdd
           path: target/gate/
@@ -1596,7 +1596,7 @@ jobs:
 
       - name: Upload Allure Results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: allure-results-${{ matrix.site }}-bdd
           path: target/allure-results/
@@ -1604,7 +1604,7 @@ jobs:
 
       - name: Upload Cucumber + Surefire Artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-results-${{ matrix.site }}-bdd-${{ github.run_id }}
           path: |
@@ -1615,7 +1615,7 @@ jobs:
 
       - name: Upload JaCoCo exec
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: jacoco-exec-${{ matrix.site }}-bdd
           path: target/jacoco.exec
@@ -1651,7 +1651,7 @@ jobs:
             suiteFile: testng-suites/jsonplaceholder-perf.xml
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -1676,7 +1676,7 @@ jobs:
 
       - name: Upload Allure Results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: allure-results-${{ matrix.site }}-perf
           path: target/allure-results/
@@ -1684,7 +1684,7 @@ jobs:
 
       - name: Upload Performance Reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: perf-reports-${{ matrix.site }}-${{ github.run_id }}
           path: |
@@ -1697,7 +1697,7 @@ jobs:
       # behave identically: perf .exec files only exist when perf ran).
       - name: Upload JaCoCo exec
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: jacoco-exec-${{ matrix.site }}-perf
           path: target/jacoco.exec
@@ -1731,7 +1731,7 @@ jobs:
     timeout-minutes: 45   # default is 360; a hung browser/emulator would otherwise burn 6h of runner time
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17 + Maven cache
         uses: ./.github/actions/setup-java-maven
@@ -1742,7 +1742,7 @@ jobs:
       # starts). Keyed loosely (no lockfile hash) since the database
       # itself, not this repo's dependency tree, is what's being cached.
       - name: Cache OWASP Dependency-Check database
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.m2/repository/org/owasp/dependency-check-data
           key: owasp-dc-db-${{ runner.os }}
@@ -1778,7 +1778,7 @@ jobs:
 
       - name: Upload Dependency-Check report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: owasp-dependency-check-report
           path: |
@@ -1820,7 +1820,7 @@ jobs:
     timeout-minutes: 10   # default is 360; a hung browser/emulator would otherwise burn 6h of runner time
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2
 
@@ -1850,7 +1850,7 @@ jobs:
     timeout-minutes: 15   # default is 360; a hung browser/emulator would otherwise burn 6h of runner time
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
@@ -1890,14 +1890,14 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Only needs surefire-reports (for pass/fail counts) — reuses the
       # same test-results-*-<run_id> artifact pattern as the allure-report
       # job, just without also pulling down extent-reports/screenshots
       # this job has no use for.
       - name: Download Surefire Results
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: test-results-*-${{ github.run_id }}
           path: target/
@@ -1942,14 +1942,14 @@ jobs:
       contents: write
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # merge-multiple: true flattens all matching artifacts (one per
       # site, from the matrix job above) into the SAME target directory —
       # since each site's allure-results file names are UUID-based, they
       # combine into one report covering every site instead of colliding.
       - name: Download Allure Results (all sites)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: allure-results-*
           path: target/allure-results/
@@ -1972,7 +1972,7 @@ jobs:
       # cost of the branch's historical bloat at all — regardless of how
       # large the rest of the tree still is.
       - name: Load Previous Allure History
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         continue-on-error: true
         with:
           ref: gh-pages
@@ -2051,7 +2051,7 @@ jobs:
         run: python3 .github/workflows/scripts/generate_segmented_reports.py --skip-combined --landing-page ""
 
       - name: Download Extent Reports (all sites)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           # Matches the github.run_id-based names used at upload time in the
           # test/mobile-test/accessibility-visual-test jobs above (see the
@@ -2073,14 +2073,14 @@ jobs:
       # existing "nothing to show" fallback.
       - name: Download coverage summary for dashboard
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: coverage-summary
           path: target/
 
       - name: Download TIA report for dashboard
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: test-impact-analysis
           path: target/tia/
@@ -2375,10 +2375,10 @@ jobs:
     timeout-minutes: 10   # default is 360; a hung browser/emulator would otherwise burn 6h of runner time
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Download Surefire Results
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         continue-on-error: true
         with:
           pattern: test-results-*-${{ github.run_id }}
@@ -2418,10 +2418,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Download gate markers
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         continue-on-error: true
         with:
           pattern: gate-*

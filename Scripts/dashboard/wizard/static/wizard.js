@@ -93,7 +93,11 @@
   function renderField(f, obj, section) {
     var path = section + "." + f.id, cur = obj[f.id], input;
     if (f.showIf && !Object.keys(f.showIf).every(function (k) { return obj[k] === f.showIf[k]; })) return null;
-    if (f.default !== undefined && cur === undefined) { obj[f.id] = f.default; cur = f.default; }
+    if (f.default !== undefined && cur === undefined) {
+      // Settings → "Default browser" pre-selects the browser for new tests (only when the form offers it).
+      var dflt = (f.id === "browser" && S.prefBrowser && (f.options || []).indexOf(S.prefBrowser) >= 0) ? S.prefBrowser : f.default;
+      obj[f.id] = dflt; cur = dflt;
+    }
     if (f.type === "steps") return renderSteps(f, obj);
     if (f.type === "requests") return renderRequests(f, obj);
     if (f.type === "checkbox") {
@@ -131,7 +135,9 @@
       input.value = cur || "";
     }
     var wrap = fieldWrap(f, path, input);
-    if (f.type === "url" && can("run.start")) wrap.insertBefore(connectionCheck(input), wrap.querySelector(".wz-err"));
+    if (f.type === "url" && can("run.start")) {
+      wrap.insertBefore(S.spec.type === "mobile" && f.id === "appiumUrl" ? mobileCheck(input) : connectionCheck(input), wrap.querySelector(".wz-err"));
+    }
     return wrap;
   }
   function connectionCheck(input) {
@@ -146,6 +152,21 @@
         .then(function () { btn.disabled = false; });
     });
     return el("div", { class: "in-check" }, [btn, msg]);
+  }
+  // Mobile: one button checks Appium, the connected phone/emulator and the app file together.
+  function mobileCheck(input) {
+    var out = el("div", { class: "msg" }), btn = el("button", { class: "btn btn-ghost btn-small", type: "button", text: "Check Appium & device" });
+    btn.addEventListener("click", function () {
+      var target = Object.assign({}, S.spec.target);
+      if (input.value.trim()) target.appiumUrl = input.value.trim();
+      btn.disabled = true; out.className = "msg"; out.textContent = "Checking…";
+      api("POST", "/api/wizard/check-mobile", { target: target }).then(function (r) {
+        out.textContent = ""; out.className = "msg";
+        r.checks.forEach(function (c) { out.appendChild(el("div", { class: "msg in-" + c.level, text: c.message })); });
+      }).catch(function (e) { out.className = "msg in-bad"; out.textContent = e.message; })
+        .then(function () { btn.disabled = false; });
+    });
+    return el("div", { class: "in-check" }, [btn, out]);
   }
   function hasValue(f, obj) {
     var v = obj[f.id];
@@ -363,7 +384,7 @@
       var p = $("runPanel"); if (!p) return;
       p.textContent = "";
       p.appendChild(el("div", { class: "state-" + r.state, text: "CI: " + r.state }));
-      if (r.url) p.appendChild(el("a", { href: r.url, target: "_blank", rel: "noopener noreferrer", text: "Open the CI run" }));
+      if (r.url && window.UI && window.UI.safeUrl(r.url)) p.appendChild(el("a", { href: window.UI.safeUrl(r.url), target: "_blank", rel: "noopener noreferrer", text: "Open the CI run" }));
       if (r.state === "queued" || r.state === "running") setTimeout(pollCi, 4000);
     }).catch(showError);
   }
@@ -417,7 +438,14 @@
   function render() {
     clearInterval(S.poller);
     var st = $("stepper"); st.textContent = "";
-    STEPS.forEach(function (s, i) { st.appendChild(el("li", { class: i === S.step ? "current" : (i < S.step ? "done" : ""), text: (i + 1) + ". " + s[0] })); });
+    STEPS.forEach(function (s, i) {
+      var li = el("li", { class: i === S.step ? "current" : (i < S.step ? "done" : "") }, [
+        el("span", { class: "st-n", "aria-hidden": "true", text: i < S.step ? "\u2713" : String(i + 1) }),
+        el("span", { class: "st-l", text: s[0] }),
+        i < S.step ? el("span", { class: "sr-only", text: " (done)" }) : null]);
+      if (i === S.step) li.setAttribute("aria-current", "step");
+      st.appendChild(li);
+    });
     $("stepTitle").textContent = STEPS[S.step][0]; $("stepSub").textContent = STEPS[S.step][1];
     var body = $("stepBody"); body.textContent = "";
     if (S.opts.secretNames.length) {
@@ -432,7 +460,9 @@
   $("backBtn").addEventListener("click", function () { go(S.step - 1); });
   $("nextBtn").addEventListener("click", function () { go(S.step + 1); });
 
-  api("GET", "/api/wizard/options").then(function (o) {
+  api("GET", "/api/prefs").then(function (p) { S.prefBrowser = p && p.default_browser; }, function () { /* older server: use the form's own default */ }).then(function () {
+    return api("GET", "/api/wizard/options");
+  }).then(function (o) {
     S.opts = o;
     $("whoami").textContent = o.user + " (" + o.role + ")";
     return refreshTemplates();

@@ -1,5 +1,6 @@
 package com.automation.core.data.readers;
 
+import com.automation.core.config.ConfigReader;
 import com.automation.core.data.DataRow;
 import com.automation.core.exceptions.DataFileException;
 import java.io.File;
@@ -24,6 +25,11 @@ public class ZipDataFileReader implements DataFileReader {
 
     private static final Logger logger = LoggerFactory.getLogger(ZipDataFileReader.class);
 
+    /** Most entries (files AND folders, supported or not) one ZIP may hold; override with data.zip.maxEntries. */
+    private static final int DEFAULT_MAX_ENTRIES = 1000;
+    /** Most bytes extracted from all entries together, in MB; override with data.zip.maxTotalMb. */
+    private static final int DEFAULT_MAX_TOTAL_MB = 200;
+
     private final DataFileReaderRegistry registry;
 
     public ZipDataFileReader(DataFileReaderRegistry registry) {
@@ -33,6 +39,11 @@ public class ZipDataFileReader implements DataFileReader {
     @Override
     public List<DataRow> read(File zipFile) {
         List<DataRow> allRows = new ArrayList<>();
+        int maxEntries = Math.max(1, ConfigReader.getInt("data.zip.maxEntries", DEFAULT_MAX_ENTRIES));
+        long maxTotalBytes = Math.max(1, ConfigReader.getInt("data.zip.maxTotalMb", DEFAULT_MAX_TOTAL_MB))
+            * 1024L * 1024L;
+        long totalBytes = 0;
+        int entryCount = 0;
 
         try (ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFile))) {
             ZipEntry entry;
@@ -47,6 +58,12 @@ public class ZipDataFileReader implements DataFileReader {
             int runningIndex = 0;
 
             while ((entry = zis.getNextEntry()) != null) {
+                // Counted before anything is skipped: a zip bomb can be thousands of tiny or empty
+                // entries that never reach the extraction code below.
+                if (++entryCount > maxEntries) {
+                    throw new IOException("ZIP holds more than " + maxEntries + " entries - refusing to read it"
+                        + " (raise data.zip.maxEntries if this is intentional)");
+                }
                 // Locale.ROOT: default-locale lower-casing mangles "I" under e.g. tr_TR
                 String entryName = entry.getName().toLowerCase(Locale.ROOT);
 
@@ -67,7 +84,8 @@ public class ZipDataFileReader implements DataFileReader {
                 logger.info("[ZipDataFileReader] Reading from ZIP entry: " + entry.getName());
 
                 // Extract entry to a temp file
-                File tempFile = extractToTemp(zis, entry.getName());
+                File tempFile = extractToTemp(zis, entry.getName(), maxTotalBytes - totalBytes);
+                totalBytes += tempFile.length();
                 try {
                     List<DataRow> rows = registry.readAll(tempFile);
 
@@ -106,7 +124,12 @@ public class ZipDataFileReader implements DataFileReader {
     /** A data file bigger than this inside a ZIP is refused (guards against zip bombs). */
     private static final long MAX_ENTRY_BYTES = 50L * 1024 * 1024;
 
-    private static File extractToTemp(ZipInputStream zis, String entryName) throws IOException {
+    /**
+     * @param remainingBudget bytes still allowed across the whole ZIP; the extraction stops (and the
+     *                        temp file is deleted) as soon as this entry would exceed it
+     */
+    private static File extractToTemp(ZipInputStream zis, String entryName, long remainingBudget)
+            throws IOException {
         String ext = entryName.substring(entryName.lastIndexOf('.'));
         File tempFile = File.createTempFile("ddt_", ext);
         boolean complete = false;
@@ -119,6 +142,10 @@ public class ZipDataFileReader implements DataFileReader {
                 if (total > MAX_ENTRY_BYTES) {
                     throw new IOException("ZIP entry '" + entryName + "' is larger than "
                         + (MAX_ENTRY_BYTES / (1024 * 1024)) + " MB - refusing to extract it");
+                }
+                if (total > remainingBudget) {
+                    throw new IOException("ZIP entries add up to more than the allowed total size - refusing to"
+                        + " extract '" + entryName + "' (raise data.zip.maxTotalMb if this is intentional)");
                 }
                 fos.write(buffer, 0, len);
             }

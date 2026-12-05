@@ -66,6 +66,8 @@
   }
 
   apply(read(THEME_KEY, ["light", "dark"]) || system());
+  // Sidebar state is applied here too (head, before first paint) so the layout never jumps.
+  root.setAttribute("data-sidebar", read("dashboard-sidebar", ["collapsed", "expanded"]) || "expanded");
   root.setAttribute("data-density", read(DENSITY_KEY, ["compact", "comfortable"]) || "comfortable");
 
   if (mq && mq.addEventListener) {

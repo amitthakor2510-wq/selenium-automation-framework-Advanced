@@ -193,6 +193,19 @@ The "Last run — by class" panel shows a pass-rate donut, a pass-rate trend acr
 ### Input and method rules worth knowing
 
 - The Console only flips switches that already exist. A site or test name that is not already in `pipeline-config.properties` / `test-config.properties` is refused with `400 unknown site|test`, so a typo can never create a phantom site that the pipelines then try to run. Group switches are the exception: "Add off" may create a new group. Names are capped (200 characters; groups 64).
+- `GET /api/health` also reports `started_at` (epoch seconds) and `uptime_seconds`, so a probe can spot a restart loop.
+- `GET /api/results/history.csv` downloads the pass-rate history (the Overview trend) as CSV: run time (UTC), pass rate, pass/fail counts, duration and number of failing tests per run, oldest first. Add `?days=N` (1-3650) to keep only the last N days; a bad value returns `400`. The **Export CSV** button on the trend card uses it; cells that could be read as spreadsheet formulas are neutralised.
+- `GET /api/stability.csv` downloads the **Test stability** ranking (flaky first, then new and consistently failing) as CSV: test, kind, fail rate, fails, runs, flips, recent pass/fail string (`p`/`f`) and source. Add `?kind=flaky` (or `new`, `consistent`, `recovered`) to keep one kind; an unknown kind returns `400`. The **Export CSV** button on that panel uses it.
+- `GET /api/metrics` serves Prometheus text-format gauges (`dashboard_uptime_seconds`, `dashboard_runs_recorded`, `dashboard_last_run_pass_rate_percent`, `dashboard_last_run_pass_rate_change_percent` (negative = regression versus the previous run), `dashboard_last_run_timestamp_seconds`, `dashboard_last_run_duration_seconds`, `dashboard_last_run_failed_tests`) built from the recorded history only: read-only and cheap to scrape. It needs the same login as every other route, so give Prometheus a `basic_auth` block:
+
+  ```yaml
+  scrape_configs:
+    - job_name: automation-console
+      metrics_path: /api/metrics
+      basic_auth: { username: admin, password_file: /etc/prometheus/console.pw }
+      static_configs: [{ targets: ["127.0.0.1:5057"] }]
+  ```
+  A useful alert is `time() - dashboard_last_run_timestamp_seconds > 86400` (no test run in a day) `dashboard_last_run_pass_rate_percent < 95`, or `dashboard_last_run_pass_rate_change_percent < -5` (a sudden drop).
 - `HEAD /api/health` answers 200 for liveness probes; other methods (PUT, DELETE, PATCH, OPTIONS) get `405` with an `Allow` header.
 - The listen backlog is 128, so bursts of parallel requests are queued rather than reset.
 

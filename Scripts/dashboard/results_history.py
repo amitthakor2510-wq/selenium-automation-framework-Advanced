@@ -10,7 +10,9 @@ never adds a row, while a re-run that happens to give identical counts still doe
 History is best-effort. A missing, corrupt or unwritable file never breaks /api/results: the caller just
 gets whatever could be read.
 """
+import csv
 import glob
+import io
 import json
 import os
 import tempfile
@@ -147,3 +149,42 @@ def record(repo_root, surefire, details=None, cases=None, now=None):
         except OSError:
             pass  # read-only data dir (e.g. a read-only container mount): serve the in-memory list this time
         return entries
+
+
+CSV_COLUMNS = ("run_time_utc", "pass_rate_percent", "counts", "duration_seconds", "failed_tests_listed")
+
+
+def _csv_safe(value):
+    """Neutralise spreadsheet formula injection: a cell that starts with = + - @ (or a tab/CR) is prefixed
+    with an apostrophe so Excel/Sheets show it as text instead of evaluating it."""
+    text = str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def to_csv(entries):
+    """The pass-rate history as CSV text (header + one row per run, oldest first) for spreadsheets / BI.
+
+    Only fields already validated by read() are written; the failing-test column is the NUMBER of failing
+    tests recorded for the run (names stay in the Console - they can be long and are capped per run)."""
+    import datetime
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(CSV_COLUMNS)
+    for e in sorted(entries, key=lambda x: x["t"]):
+        try:
+            when = datetime.datetime.fromtimestamp(e["t"], datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except (OverflowError, OSError, ValueError):
+            continue
+        fails = e.get("fails")
+        writer.writerow([when, e["rate"], _csv_safe(e["sig"]), e.get("dur", ""),
+                         len(fails) if isinstance(fails, list) else ""])
+    return out.getvalue()
+
+
+def since_days(entries, days, now=None):
+    """Entries recorded within the last `days` days (None keeps everything)."""
+    if days is None:
+        return list(entries)
+    import time
+    cutoff = (time.time() if now is None else now) - days * 86400
+    return [e for e in entries if e["t"] >= cutoff]

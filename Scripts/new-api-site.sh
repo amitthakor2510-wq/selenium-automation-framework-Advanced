@@ -328,6 +328,19 @@ else
   echo "[✗] Jenkinsfile: API Tests anchors not found — add '${SITE}: 'testng-suites/api-tests-${SITE}.xml'' to apiSuites and '${SITE}-api' to resultDirs by hand."
 fi
 
+# docs/configuration-reference.md lists every <site>.properties file under the `url` key, so adding a site
+# makes the committed reference stale and Scripts/audit-project.sh (check 11) fails on the very next run.
+# Regenerate it here, same as the audit's own hint says to. Skipped (not an error) without python3.
+if [[ -f Scripts/generate-config-reference.py ]] && command -v python3 >/dev/null 2>&1; then
+  if python3 Scripts/generate-config-reference.py >/dev/null; then
+    echo "[✓] Regenerated docs/configuration-reference.md (now lists ${SITE}.properties)"
+  else
+    echo "[✗] Could not regenerate docs/configuration-reference.md - run: python3 Scripts/generate-config-reference.py"
+  fi
+else
+  echo "[i] python3 not found - run 'python3 Scripts/generate-config-reference.py' to refresh docs/configuration-reference.md"
+fi
+
 echo ""
 echo "✅ New API-only site '${SITE}' scaffolded and registered everywhere a"
 echo "   config-driven site needs to be (SiteRegistry, SiteMapper,"

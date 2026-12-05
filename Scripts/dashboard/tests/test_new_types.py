@@ -139,8 +139,14 @@ class MobileTests(FakeMvn):
         self.assertEqual((p["mobile.platform"], p["mobile.app.package"], p["mobile.device.name"], p["mobile.noReset"]),
                          ("android", "com.example.shop", "Pixel 7", "true"))
         argv = al.build_command("mobile", dict(plan, suite_xml=None), h.DASH, "/tmp")
-        self.assertEqual(argv[1:6], ["-B", "-q", "-Pmobile-bug-crawler", "exec:java@mobile-bug-crawler", "-Dsite=mobile"])
+        # test-compile BEFORE exec:java: exec:java compiles nothing, so a fresh checkout used to die in ~1s
+        self.assertEqual(argv[1:7], ["-B", "-ntp", "-Pmobile-bug-crawler", "test-compile", "exec:java@mobile-bug-crawler",
+                                     "-Dsite=mobile"])
+        self.assertNotIn("-q", argv)  # the real cause of a failure must reach run.log
         self.assertIn("-Dmobile.app.package=com.example.shop", argv)
+        # unset app fields are sent as explicit blanks so mobile.properties' demo app cannot leak into the run
+        self.assertIn("-Dmobile.app.activity=", argv)
+        self.assertIn("-Dmobile.app.path=", argv)
 
     def test_allowlist_rejects_bad_mobile_values(self):
         for props in ({"mobile.platform": "windows"}, {"mobile.app.path": "/etc/passwd"}, {"mobile.app.path": "rel/x.apk"},

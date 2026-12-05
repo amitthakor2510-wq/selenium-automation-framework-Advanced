@@ -1,4 +1,4 @@
-"""Per-login Console preferences (theme, density, landing tab, auto-refresh interval).
+"""Per-login Console preferences (theme, density, landing tab, auto-refresh interval, default browser, alert thresholds).
 
 Stored in <data dir>/preferences.json (the same DASHBOARD_DATA_DIR as the run history and templates), keyed by
 the signed-in user name, so a person gets the same Console on every browser. Every value is checked against a
@@ -18,12 +18,15 @@ MAX_USERS = 200
 MAX_NAME = 64
 
 DEFAULTS = {"theme": "system", "density": "comfortable", "default_tab": "overview", "refresh_s": 15,
+            # Browser the Test Wizard pre-selects for new browser-driven tests.
+            "default_browser": "chrome",
             # Threshold alerts (0 = off): a banner when the latest run falls below / drifts past these.
             "alert_pass_pct": 0, "alert_coverage_pct": 0, "alert_slowdown_pct": 0}
 CHOICES = {
     "theme": ("system", "light", "dark"),
     "density": ("comfortable", "compact"),
-    "default_tab": ("overview", "config", "results", "activity"),
+    "default_tab": ("overview", "runs", "config", "results", "activity", "settings"),
+    "default_browser": ("chrome", "firefox", "edge"),
     "refresh_s": (0, 15, 30, 60, 300),    # 0 = automatic refresh off
     "alert_pass_pct": (0, 80, 90, 95, 100),          # alert when the pass rate is below this
     "alert_coverage_pct": (0, 50, 60, 70, 80, 90),   # ... when core line coverage is below this

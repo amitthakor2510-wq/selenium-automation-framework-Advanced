@@ -63,19 +63,14 @@
     el.className = `pill ${cls}`;
   }
 
-  // Errors stay up longer (they are the thing a person must actually read); a click dismisses either kind.
+  // Toasts are owned by the shell (stacked, dismissible, live region); this keeps the (message, ok) call shape.
   function toast(message, ok) {
-    const el = $("#toast");
-    el.textContent = message;
-    el.className = `toast show ${ok ? "is-ok" : "is-error"}`;
-    clearTimeout(toast._t);
-    toast._t = setTimeout(() => { el.className = "toast"; }, ok ? 2600 : 6500);
+    if (window.Shell) window.Shell.toast(message, ok ? "ok" : "error");
   }
 
+  // Text -> safe markup text, for the standalone downloaded HTML report only (the page itself never uses markup).
   function escapeHtml(s) {
-    const d = document.createElement("div");
-    d.textContent = s;
-    return d.innerHTML;
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
   // navigator.clipboard.writeText needs a secure context (https, or
@@ -204,7 +199,6 @@
       const ok = await copyToClipboard($("#rawModalBody").textContent);
       toast(ok ? "Copied file contents" : "Couldn't copy automatically — select the text and copy it.", ok);
     });
-    $("#toast").addEventListener("click", () => { $("#toast").className = "toast"; });
   }
 
   // ── sites panel ────────────────────────────────────────────
@@ -233,7 +227,7 @@
     sitesCache = sites;
     renderPlan();
     const list = $("#sitesList");
-    list.innerHTML = "";
+    list.textContent = "";
     sites.forEach((site) => {
       const row = document.createElement("div");
       row.className = "row";
@@ -302,7 +296,7 @@
     const data = await api("/api/pipeline-config/presets");
     const list = $("#presetsList");
     if (!data.presets || !data.presets.length) {
-      list.innerHTML = `<div class="dd-empty">No presets defined (Scripts/dashboard/presets.json is missing or empty).</div>`;
+      list.appendChild(UI.emptyState({ art: "runs", title: "No presets defined", text: "Scripts/dashboard/presets.json is missing or empty." }));
       return;
     }
     const grid = document.createElement("div");
@@ -311,10 +305,8 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "preset-btn";
-      btn.innerHTML = `
-        <span class="preset-label">${escapeHtml(preset.label || preset.id)}</span>
-        <span class="preset-desc">${escapeHtml(preset.description || "")}</span>
-      `;
+      btn.append(UI.h("span", { class: "preset-label", text: preset.label || preset.id }),
+        UI.h("span", { class: "preset-desc", text: preset.description || "" }));
       btn.addEventListener("click", async () => {
         btn.disabled = true;
         try {
@@ -332,7 +324,7 @@
       });
       grid.appendChild(btn);
     });
-    list.innerHTML = "";
+    list.textContent = "";
     list.appendChild(grid);
   }
 
@@ -349,7 +341,7 @@
 
   function renderTestSections() {
     const container = $("#testsSections");
-    container.innerHTML = "";
+    container.textContent = "";
     renderPlan();
     if (!testConfigCache) return;
 
@@ -369,17 +361,14 @@
       const head = document.createElement("div");
       head.className = "test-section-head";
       const disabledCount = section.tests.filter((t) => !t.enabled).length;
-      head.innerHTML = `
-        <button type="button" class="test-section-toggle" aria-expanded="${isOpen}">
-          <span class="test-section-caret" aria-hidden="true"></span>
-          <span class="test-section-title">${escapeHtml(section.title)}</span>
-          <span class="test-section-count">${section.tests.length - disabledCount}/${section.tests.length} on</span>
-        </button>
-        <span class="test-section-actions">
-          <button type="button" class="section-bulk-btn" data-bulk="on">Enable all</button>
-          <button type="button" class="section-bulk-btn" data-bulk="off">Disable all</button>
-        </span>
-      `;
+      head.append(
+        UI.h("button", { type: "button", class: "test-section-toggle", "aria-expanded": String(isOpen) }, [
+          UI.h("span", { class: "test-section-caret", "aria-hidden": "true" }),
+          UI.h("span", { class: "test-section-title", text: section.title }),
+          UI.h("span", { class: "test-section-count", text: `${section.tests.length - disabledCount}/${section.tests.length} on` })]),
+        UI.h("span", { class: "test-section-actions" }, [
+          UI.h("button", { type: "button", class: "section-bulk-btn", "data-bulk": "on", text: "Enable all" }),
+          UI.h("button", { type: "button", class: "section-bulk-btn", "data-bulk": "off", text: "Disable all" })]));
       // With a filter active the person sees only the matching tests, so "all" means those — not the hidden rest.
       head.querySelector('[data-bulk="on"]').addEventListener("click", () => bulkSection(section, true, tests, Boolean(filter)));
       head.querySelector('[data-bulk="off"]').addEventListener("click", () => bulkSection(section, false, tests, Boolean(filter)));
@@ -422,7 +411,7 @@
     const names = (scope || section.tests).map((t) => t.name);
     if (!names.length) { toast("No tests to change here.", false); return; }
     const what = filtered ? `${names.length} matching test${names.length === 1 ? "" : "s"}` : `all ${names.length} tests`;
-    if (!enabled && !confirm(`Disable ${what} in "${section.title}"?`)) {
+    if (!enabled && !(await window.Shell.confirm({ title: "Disable tests?", message: `Disable ${what} in "${section.title}"? You can switch them back on, and the change is recorded in Activity.`, confirmLabel: "Disable", danger: true }))) {
       return;
     }
     try {
@@ -457,7 +446,7 @@
 
   function renderGroups() {
     const list = $("#groupsList");
-    list.innerHTML = "";
+    list.textContent = "";
     renderPlan();
     const groups = (testConfigCache && testConfigCache.groups) || [];
     if (!groups.length) {
@@ -470,7 +459,7 @@
     groups.forEach((group) => {
       const row = document.createElement("div");
       row.className = "row";
-      row.innerHTML = `<div class="row-label"><span class="row-name">${escapeHtml(group.name)}</span></div>`;
+      row.appendChild(UI.h("div", { class: "row-label" }, UI.h("span", { class: "row-name", text: group.name })));
       row.appendChild(makeSwitch(group.enabled, async (next) => {
         const data = await postJson("/api/test-config/group", { name: group.name, enabled: next });
         testConfigCache = data;
@@ -505,25 +494,6 @@
   let lastData = null;
   let lastSf = null;
 
-  function statTile(value, label, cls, sub) {
-    const div = document.createElement("div");
-    div.className = `stat ${cls || ""}`;
-    const v = document.createElement("span");
-    v.className = "stat-value";
-    v.textContent = String(value);
-    const l = document.createElement("span");
-    l.className = "stat-label";
-    l.textContent = label;
-    div.append(v, l);
-    if (sub) {
-      const d = document.createElement("span");
-      d.className = `stat-delta ${sub.cls || ""}`;
-      d.textContent = sub.text;
-      div.appendChild(d);
-    }
-    return div;
-  }
-
   function fmtDuration(sec) {
     if (typeof sec !== "number" || !isFinite(sec)) return "–";
     if (sec <= 0) return "0s";
@@ -554,50 +524,11 @@
     const data = await api("/api/results");
     lastData = data;
     lastDetails = Object.assign({ duration_s: 0, class_time: {}, slowest: [], failure_details: [] }, data.details || {});
-    const hero = $("#heroRow");
-    hero.innerHTML = "";
     const sf = data.surefire || { total: 0, passed: 0, failed: 0, skipped: 0 };
     lastSf = sf;
-    const hist = trendHistory(data, sf);
-
-    const rate = sf.total ? Math.round((1000 * sf.passed) / sf.total) / 10 : null;
-    let delta = null;
-    if (hist.length >= 2) {
-      const d = Math.round((hist[hist.length - 1].rate - hist[hist.length - 2].rate) * 10) / 10;
-      delta = { text: d === 0 ? "no change vs previous" : `${d > 0 ? "▲" : "▼"} ${Math.abs(d)} pts vs previous`, cls: d > 0 ? "is-pass" : d < 0 ? "is-fail" : "" };
-    }
-
-    hero.appendChild(statTile(sf.total, "tests run", ""));
-    if (rate !== null) hero.appendChild(statTile(`${rate}%`, "pass rate", rate >= 95 ? "is-pass" : rate >= 80 ? "is-warn" : "is-fail", delta));
-    hero.appendChild(statTile(sf.passed, "passed", "is-pass"));
-    hero.appendChild(statTile(sf.failed, sf.failed === 1 ? "failure" : "failures", sf.failed > 0 ? "is-fail" : ""));
-    hero.appendChild(statTile(sf.skipped, "skipped", sf.skipped > 0 ? "is-warn" : ""));
-    if (lastDetails.duration_s > 0) hero.appendChild(statTile(fmtDuration(lastDetails.duration_s), "run time", ""));
-
-    if (data.coverage && typeof data.coverage.line_pct === "number") {
-      hero.appendChild(statTile(`${data.coverage.line_pct}%`, "core coverage",
-        data.coverage.passed === false ? "is-warn" : ""));
-    }
     const healing = data.self_healing;
-    if (healing && typeof healing.total === "number") {
-      hero.appendChild(statTile(healing.total, "self-healed", healing.total > 0 ? "is-warn" : ""));
-    }
-    const flakyCount = data.flaky && typeof data.flaky.flaky_count === "number" ? data.flaky.flaky_count : null;
-    if (flakyCount !== null) {
-      hero.appendChild(statTile(flakyCount, "flaky", flakyCount > 0 ? "is-warn" : ""));
-    }
-    if (data.tia && typeof data.tia.impacted_count === "number") {
-      hero.appendChild(statTile(
-        `${data.tia.impacted_count}/${data.tia.total_test_classes}`, "TIA selected", ""
-      ));
-    }
-
-    const note = $("#heroNote");
-    note.textContent = sf.total === 0
-      ? "No test results yet — run mvn test, then hit Refresh."
-      : `${sf.total} test${sf.total === 1 ? "" : "s"} from the last local run.`;
-
-    if (sf.note) note.textContent = `${note.textContent} ${sf.note}`.trim();
+    const hist = trendHistory(data, sf);
+    if (sf.note) $("#heroNote").textContent = sf.note;
     lastByClass = (sf.by_class || []).map((c) => Object.assign({}, c, { time: timeFor(c.class) }));
     renderSummary(sf, hist);
     renderResultsTable(lastByClass);
@@ -616,6 +547,8 @@
     const badge = $("#failBadge");
     badge.hidden = !(sf.failed > 0);
     badge.textContent = String(sf.failed);
+    // The Overview dashboard (overview.js) draws its KPI tiles, charts and lists from this one event.
+    window.dispatchEvent(new CustomEvent("console-data", { detail: { data, sf, hist, details: lastDetails, history: lastHist } }));
   }
 
   // ── enhanced results view ──────────────────────────────────
@@ -686,7 +619,7 @@
     const wrap = document.createElement("div");
     wrap.className = "trend";
     if (hist.length < 2) {
-      wrap.innerHTML = '<span class="field-note">Pass-rate trend appears after two runs.</span>';
+      wrap.appendChild(UI.h("span", { class: "field-note pad0", text: "Pass-rate trend appears after two runs." }));
       return wrap;
     }
     const W = 160, H = 40, pad = 4;
@@ -711,12 +644,12 @@
 
   function renderSummary(sf, hist) {
     const box = $("#resultsSummary");
-    box.innerHTML = "";
+    box.textContent = "";
     if (!sf.total) return;
     box.appendChild(donut(sf));
     const meta = document.createElement("div");
     meta.className = "summary-meta";
-    meta.innerHTML = `<div><strong>${sf.passed}</strong> passed · <strong class="${sf.failed ? "txt-fail" : ""}">${sf.failed}</strong> failed · <strong>${sf.skipped}</strong> skipped</div>`;
+    meta.appendChild(UI.h("div", {}, [UI.h("strong", { text: String(sf.passed) }), " passed · ", UI.h("strong", { class: sf.failed ? "txt-fail" : "", text: String(sf.failed) }), " failed · ", UI.h("strong", { text: String(sf.skipped) }), " skipped"]));
     meta.appendChild(sparkline(hist));
     box.appendChild(meta);
   }
@@ -737,7 +670,7 @@
   function barSvg(c) {
     const W = 120;
     const svg = svgEl("svg", { viewBox: `0 0 ${W} 8`, class: "rowbar", width: W, height: 8, "aria-hidden": "true" });
-    if (!c.total) return svg.outerHTML;
+    if (!c.total) return svg;
     let x = 0;
     [["pass", c.passed], ["fail", c.failed], ["skip", c.skipped]].forEach(([cls, n]) => {
       if (!n) return;
@@ -745,39 +678,42 @@
       svg.appendChild(svgEl("rect", { x, y: 0, width: w, height: 8, class: `bar-${cls}` }));
       x += w;
     });
-    return svg.outerHTML;
+    return svg;
   }
 
+  // Built with DOM nodes only (class names come from the server). Sortable headers hold a real <button> so the
+  // keyboard and screen readers get the same control a mouse does.
   function renderResultsTable(byClass) {
     syncViewUrl();
     const container = $("#resultsTable");
+    container.textContent = "";
     if (!byClass.length) {
-      container.innerHTML = `<div class="results-empty">Nothing here yet — run tests locally, then Refresh.</div>`;
+      container.appendChild(UI.emptyState({ art: "chart", title: "No results yet", text: "Run the tests (mvn test, or start a run from the Test Hub) and results appear here.", action: { label: "Open the Test Hub", href: "/hub" } }));
       return;
     }
     const rows = visibleRows(byClass);
     if (!rows.length) {
-      container.innerHTML = `<div class="results-empty">No classes match this filter.</div>`;
+      container.appendChild(UI.emptyState({ art: "search", title: "No classes match", text: "Try a different search or status filter." }));
       return;
     }
     const th = (key, label, num) => {
       const on = view.sortKey === key;
-      const arrow = on ? (view.sortDir < 0 ? " ▼" : " ▲") : "";
-      return `<th class="${num ? "num " : ""}sortable" data-sort="${key}" tabindex="0" role="columnheader" aria-sort="${on ? (view.sortDir < 0 ? "descending" : "ascending") : "none"}">${label}${arrow}</th>`;
+      return UI.h("th", { class: `${num ? "num " : ""}sortable`, "data-sort": key, scope: "col",
+        "aria-sort": on ? (view.sortDir < 0 ? "descending" : "ascending") : "none" }, UI.h("button", { type: "button", text: label }));
     };
-    const body = rows.map((c) => `
-      <tr>
-        <td><span class="dot ${c.failed > 0 ? "fail" : "pass"}"></span><span class="mono">${escapeHtml(c.class)}</span></td>
-        <td class="num">${c.total}</td><td class="num">${c.passed}</td><td class="num">${c.failed}</td><td class="num">${c.skipped}</td>
-        <td class="num">${c.time == null ? "–" : c.time.toFixed(1)}</td>
-        <td>${barSvg(c)}</td>
-      </tr>`).join("");
-    container.innerHTML = `
-      <div class="table-scroll"><table class="results"><caption class="sr-only">Test results by class</caption>
-        <thead><tr>${th("class", "Class")}${th("total", "Total", 1)}${th("passed", "Passed", 1)}${th("failed", "Failed", 1)}${th("skipped", "Skipped", 1)}${th("time", "Time (s)", 1)}<th>Mix</th></tr></thead>
-        <tbody>${body}</tbody>
-      </table></div>
-      <p class="field-note table-count">Showing ${rows.length} of ${byClass.length} classes</p>`;
+    const head = UI.h("tr", {}, [th("class", "Class"), th("total", "Total", 1), th("passed", "Passed", 1), th("failed", "Failed", 1), th("skipped", "Skipped", 1), th("time", "Time (s)", 1), UI.h("th", { scope: "col", text: "Mix" })]);
+    const tbody = UI.h("tbody");
+    rows.forEach((c) => {
+      const name = UI.h("button", { type: "button", class: "tbl-link mono cls-link", text: c.class, title: "Show this class's history" });
+      name.addEventListener("click", () => openTestDrawer(c.class));
+      tbody.appendChild(UI.h("tr", {}, [
+        UI.h("td", {}, [UI.h("span", { class: `dot ${c.failed > 0 ? "fail" : "pass"}`, title: c.failed > 0 ? "has failures" : "all passing" }), name]),
+        UI.h("td", { class: "num", text: String(c.total) }), UI.h("td", { class: "num", text: String(c.passed) }),
+        UI.h("td", { class: "num", text: String(c.failed) }), UI.h("td", { class: "num", text: String(c.skipped) }),
+        UI.h("td", { class: "num", text: c.time == null ? "–" : c.time.toFixed(1) }), UI.h("td", {}, barSvg(c))]));
+    });
+    container.appendChild(UI.h("div", { class: "table-scroll" }, UI.h("table", { class: "results" }, [UI.h("caption", { class: "sr-only", text: "Test results by class" }), UI.h("thead", {}, head), tbody])));
+    container.appendChild(UI.h("p", { class: "field-note table-count", text: `Showing ${rows.length} of ${byClass.length} classes` }));
   }
 
   function setSort(key) {
@@ -790,10 +726,6 @@
     $("#resultsTable").addEventListener("click", (e) => {
       const h = e.target.closest("th[data-sort]");
       if (h) setSort(h.dataset.sort);
-    });
-    $("#resultsTable").addEventListener("keydown", (e) => {
-      const h = e.target.closest("th[data-sort]");
-      if (h && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSort(h.dataset.sort); }
     });
     document.querySelectorAll(".seg-btn").forEach((b) => b.addEventListener("click", () => {
       view.status = b.dataset.status;
@@ -814,7 +746,6 @@
       if (openModalEl() || e.ctrlKey || e.metaKey || e.altKey || tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
       if (e.key === "/") { e.preventDefault(); go("results"); $("#resultsSearch").focus(); }
       else if (e.key === "r") { loadAll(); }
-      else if (e.key === "?") { e.preventDefault(); showShortcuts(); }
     });
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && poll.every > 0 && auto.checked) { poll.now(); }
@@ -846,30 +777,43 @@
     URL.revokeObjectURL(url);
   }
 
+  function exportResultsJson() {
+    if (!lastByClass.length) { toast("Nothing to export yet.", false); return; }
+    const sf = lastSf || {};
+    const out = { generated: new Date().toISOString(), summary: { total: sf.total, passed: sf.passed, failed: sf.failed, skipped: sf.skipped, duration_s: lastDetails.duration_s },
+      classes: visibleRows(lastByClass).map((c) => ({ class: c.class, total: c.total, passed: c.passed, failed: c.failed, skipped: c.skipped, time_s: c.time })),
+      failures: failureItems(sf).map((f) => ({ class: f.class, name: f.name, message: f.message || "" })) };
+    UI.download(`test-results-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`, JSON.stringify(out, null, 2), "application/json");
+  }
+
+  function exportResultsPdf() {
+    go("results");
+    toast("Choose “Save as PDF” in the print dialog.", true);
+    setTimeout(() => window.print(), 400);
+  }
+
   // ── drilldown: self-healing / flaky ──────────────────────────
 
   function renderHealing(healing) {
     const container = $("#healingList");
     const events = healing && Array.isArray(healing.events) ? healing.events : [];
+    container.textContent = "";
     if (!events.length) {
-      container.innerHTML = `<div class="dd-empty">No self-healed locators in the last run.</div>`;
+      container.appendChild(emptyState("No self-healed locators in the last run."));
       return;
     }
-    container.innerHTML = events.map((e) => `
-      <div class="dd-row">
-        <div class="dd-row-top">
-          <span class="dd-title">${escapeHtml(e.original || "?")}<span class="dd-arrow">→</span>${escapeHtml(e.healedTo || "?")}</span>
-        </div>
-        <div class="dd-meta">${escapeHtml(e.site || "")}${e.stage ? " · " + escapeHtml(e.stage) : ""}</div>
-      </div>
-    `).join("");
+    events.forEach((e) => {
+      container.appendChild(UI.h("div", { class: "dd-row" }, [
+        UI.h("div", { class: "dd-row-top" }, UI.h("span", { class: "dd-title" }, [e.original || "?", UI.h("span", { class: "dd-arrow", text: "→" }), e.healedTo || "?"])),
+        UI.h("div", { class: "dd-meta", text: `${e.site || ""}${e.stage ? " · " + e.stage : ""}` })]));
+    });
   }
 
   const KIND_LABEL = { flaky: "flaky", new: "new failure", consistent: "always failing", recovered: "recovered" };
 
   function renderFlaky(flaky, stability) {
     const container = $("#flakyList");
-    container.innerHTML = "";
+    container.textContent = "";
     let items = Array.isArray(stability) ? stability : [];
     if (!items.length && flaky && Array.isArray(flaky.flaky)) {
       // Older server without /api/results "stability": show the CI list as it always was.
@@ -925,7 +869,7 @@
   function renderReports(sys) {
     const box = $("#reportsList");
     if (!box) return;
-    box.innerHTML = "";
+    box.textContent = "";
     const reports = (sys && sys.reports) || [];
     if (!reports.length) { box.appendChild(emptyState("No report information from this server.")); return; }
     reports.forEach((r) => {
@@ -958,10 +902,10 @@
       box.appendChild(row);
     });
     const foot = $("#reportsFoot");
-    const pub = sys && sys.reports_url;
+    const pub = sys && sys.reports_url && UI.safeUrl(sys.reports_url.url) ? sys.reports_url : null;   // http(s) only
     foot.hidden = !pub;
     if (pub) {
-      $("#reportsPublished").href = pub.url;
+      $("#reportsPublished").href = UI.safeUrl(pub.url);
       $("#reportsPublishedNote").textContent = pub.source === "env"
         ? "Address set by DASHBOARD_REPORTS_URL."
         : "Guessed from your GitHub remote — works if GitHub Pages is enabled for the repo.";
@@ -973,43 +917,44 @@
   function fmtWhen(iso) {
     if (!iso) return "";
     const d = new Date(iso);
-    if (isNaN(d.getTime())) return escapeHtml(String(iso));
-    return d.toLocaleString(undefined, {
-      month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
-    });
+    if (isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   }
 
+  // Returns DOM nodes (never markup): every value here is user- or server-provided text.
   function describeAuditEntry(e) {
     const from = e.old_value === null || e.old_value === undefined ? "(none)" : e.old_value;
+    const b = (t) => UI.h("b", { text: String(t) });
     switch (e.action) {
-      case "site": return `site <b>${escapeHtml(e.target)}</b>: ${escapeHtml(from)} → ${escapeHtml(e.new_value)}`;
-      case "test": return `test <b>${escapeHtml(e.target)}</b>: ${escapeHtml(from)} → ${escapeHtml(e.new_value)}`;
-      case "test-bulk": return `bulk (${escapeHtml(e.target)}) → ${escapeHtml(e.new_value)}`;
-      case "group": return `group <b>${escapeHtml(e.target)}</b>: ${escapeHtml(from)} → ${escapeHtml(e.new_value)}`;
-      case "run-only": return `run.only: ${escapeHtml(from || "(blank)")} → ${escapeHtml(e.new_value || "(blank)")}`;
-      case "preset": return `preset <b>${escapeHtml(e.target)}</b> applied`;
-      default: return `${escapeHtml(e.action)} ${escapeHtml(e.target)}`;
+      case "site": return ["site ", b(e.target), `: ${from} → ${e.new_value}`];
+      case "test": return ["test ", b(e.target), `: ${from} → ${e.new_value}`];
+      case "test-bulk": return [`bulk (${e.target}) → ${e.new_value}`];
+      case "group": return ["group ", b(e.target), `: ${from} → ${e.new_value}`];
+      case "run-only": return [`run.only: ${from || "(blank)"} → ${e.new_value || "(blank)"}`];
+      case "preset": return ["preset ", b(e.target), " applied"];
+      default: return [`${e.action} ${e.target}`];
     }
   }
 
   async function loadAudit() {
     const data = await api("/api/audit");
     const list = $("#auditList");
+    list.textContent = "";
+    window.dispatchEvent(new CustomEvent("console-audit", { detail: { entries: data.entries || [] } }));
     if (!data.entries || !data.entries.length) {
-      list.innerHTML = `<div class="dd-empty">No changes made through this dashboard yet.</div>`;
+      list.appendChild(UI.emptyState({ art: "runs", title: "No changes yet", text: "Edits you make to sites, tests and groups are listed here and can be undone." }));
       return;
     }
-    list.innerHTML = data.entries.map((e) => `
-      <div class="audit-row">
-        <span class="audit-when">${fmtWhen(e.at)}</span>
-        <span class="audit-what">${describeAuditEntry(e)}</span>
-        <span class="audit-actor">${escapeHtml(e.actor || "")}</span>
-      </div>
-    `).join("");
+    data.entries.forEach((e) => {
+      list.appendChild(UI.h("div", { class: "audit-row" }, [
+        UI.h("span", { class: "audit-when", text: fmtWhen(e.at), title: UI.absTime(e.at) }),
+        UI.h("span", { class: "audit-what" }, describeAuditEntry(e)),
+        UI.h("span", { class: "audit-actor", text: e.actor || "" })]));
+    });
   }
 
   async function undoLast() {
-    if (!confirm("Undo the most recent dashboard change? This reverts one step back.")) {
+    if (!(await window.Shell.confirm({ title: "Undo last change?", message: "This reverts the most recent dashboard change by one step.", confirmLabel: "Undo it" }))) {
       return;
     }
     try {
@@ -1072,20 +1017,19 @@
 
   // ── navigation (hash-routed tabs) ───────────────────────────
 
-  const TABS = { overview: "Overview", config: "Configuration", results: "Results", activity: "Activity" };
+  const TABS = { overview: "Overview", runs: "Runs", config: "Configuration", results: "Results", activity: "Activity", settings: "Settings" };
 
+  // "#runs/<run id>" is a deeper link into the Runs view; the first path segment picks the view.
   function currentTab() {
-    const h = (location.hash || "").slice(1);
+    const h = (location.hash || "").slice(1).split("/")[0];
     return Object.prototype.hasOwnProperty.call(TABS, h) ? h : "overview";
   }
 
   function showTab() {
     const t = currentTab();
     document.querySelectorAll(".view").forEach((v) => { v.hidden = v.dataset.view !== t; });
-    document.querySelectorAll(".tab").forEach((a) => {
-      if (a.dataset.tab === t) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-    });
-    document.title = `${TABS[t]} · Automation Console`;
+    if (window.Shell) { window.Shell.setTitle(TABS[t]); window.Shell.syncNav(); }
+    window.dispatchEvent(new CustomEvent("console-tab", { detail: { tab: t, hash: (location.hash || "").slice(1) } }));
   }
 
   function go(tab) {
@@ -1111,7 +1055,7 @@
   function okState(title, sub) {
     const div = document.createElement("div");
     div.className = "ok-state";
-    div.innerHTML = `<span class="ok-mark" aria-hidden="true">✓</span><span>${escapeHtml(title)}<small>${escapeHtml(sub)}</small></span>`;
+    div.append(UI.h("span", { class: "ok-mark", "aria-hidden": "true" }, UI.icon("check", { size: 18, stroke: 2.6 })), UI.h("span", {}, [title, UI.h("small", { text: sub })]));
     return div;
   }
 
@@ -1124,7 +1068,7 @@
 
   function renderFailures(sf) {
     const box = $("#failuresList");
-    box.innerHTML = "";
+    box.textContent = "";
     const items = failureItems(sf);
     $("#failuresSub").textContent = items.length
       ? `${items.length}${sf.failed > items.length ? ` of ${sf.failed}` : ""} failing test case${items.length === 1 ? "" : "s"} from the last run. Expand one for its error.`
@@ -1165,7 +1109,7 @@
 
   function renderAttention(sf) {
     const box = $("#attentionList");
-    box.innerHTML = "";
+    box.textContent = "";
     if (!sf.total) { box.appendChild(emptyState("No test results yet — run mvn test, then Refresh.")); return; }
     const items = failureItems(sf);
     if (!sf.failed && !items.length) { box.appendChild(okState("All clear", "No failing tests in the last run.")); return; }
@@ -1193,7 +1137,7 @@
 
   function renderSlowest() {
     const box = $("#slowList");
-    box.innerHTML = "";
+    box.textContent = "";
     const rows = (lastDetails.slowest || []).slice(0, 6);
     if (!rows.length) { box.appendChild(emptyState("No timing data yet — it comes from target/surefire-reports.")); return; }
     const max = Math.max(...rows.map((r) => r.seconds)) || 1;
@@ -1251,7 +1195,7 @@
   function renderClusters(sf) {
     const panel = $("#clustersPanel");
     const box = $("#clustersList");
-    box.innerHTML = "";
+    box.textContent = "";
     const items = failureItems(sf);
     // One failure (or none) has nothing to group; the Failures panel below already says it all.
     if (items.length < 2) { panel.hidden = true; return; }
@@ -1325,30 +1269,18 @@
 
   // ── keyboard shortcuts help ─────────────────────────────────
 
-  const SHORTCUTS = [
-    ["Ctrl/⌘ + K", "Open the command palette"],
-    ["/", "Search the results"],
-    ["r", "Refresh everything"],
-    ["?", "Show this list"],
-    ["Esc", "Close a dialog or the palette"],
-    ["↑ ↓ Enter", "Move through and pick palette commands"],
-  ];
-
-  function showShortcuts() {
-    $("#rawModalTitle").textContent = "Keyboard shortcuts";
-    $("#rawModalBody").textContent = SHORTCUTS.map(([k, d]) => `${k.padEnd(12)} ${d}`).join("\n");
-    openModal($("#rawModal"), $("#rawModal [data-close]"));
-  }
+  function showShortcuts() { window.Shell.openHelp("shortcuts"); }
+  if (window.Shell) window.Shell.addShortcuts([[["R"], "Refresh the Console's data"]]);
 
   // ── preferences (saved per login) ───────────────────────────
   // The server keeps theme / density / landing tab / refresh interval per signed-in user (/api/prefs). /theme.js
   // applies theme and density before first paint from a local cache; this reads the saved values once on load,
   // makes them win, and writes changes back. A server without /api/prefs just leaves the local defaults.
 
-  let prefsCache = { theme: "system", density: "comfortable", default_tab: "overview", refresh_s: 15 };
+  let prefsCache = { theme: "system", density: "comfortable", default_tab: "overview", refresh_s: 15, default_browser: "chrome", alert_pass_pct: 0, alert_coverage_pct: 0, alert_slowdown_pct: 0 };
 
   function syncPrefsForm() {
-    document.querySelectorAll("#prefsModal [data-pref]").forEach((sel) => {
+    document.querySelectorAll("[data-pref]").forEach((sel) => {
       const v = String(prefsCache[sel.dataset.pref]);
       if (sel.value !== v) sel.value = v;
     });
@@ -1390,14 +1322,6 @@
     }
   }
 
-  function openPrefs() {
-    syncPrefsForm();
-    openModal($("#prefsModal"), $("#prefTheme"));
-  }
-
-  function toggleDensity() {
-    savePref({ density: prefsCache.density === "compact" ? "comfortable" : "compact" });
-  }
 
   // ── standalone HTML run report ───────────────────────────────
   // One self-contained file (its own inline CSS; it is a download, not something the Console serves) that can be
@@ -1527,7 +1451,7 @@
   function renderDuration(hist) {
     const box = $("#durChart");
     if (!box) return;
-    box.innerHTML = "";
+    box.textContent = "";
     const runs = hist.filter((r) => typeof r.dur === "number" && r.dur > 0).slice(-30);
     if (runs.length < 2) {
       const d = document.createElement("div");
@@ -1620,7 +1544,7 @@
     if (!a || !b) return;
     const runs = hist.filter((r) => typeof r.t === "number").slice(-30).reverse();   // newest first
     const keepA = a.value, keepB = b.value;
-    [a, b].forEach((sel) => { sel.innerHTML = ""; });
+    [a, b].forEach((sel) => { sel.textContent = ""; });
     runs.forEach((r) => {
       const label = `${fmtDate(r.t)} · ${r.rate}%${typeof r.failed === "number" ? ` · ${r.failed} failed` : ""}`;
       [a, b].forEach((sel) => {
@@ -1636,7 +1560,7 @@
     $("#cmpBtn").disabled = runs.length < 2;
     if (runs.length < 2) {
       const r = $("#cmpResult");
-      r.innerHTML = "";
+      r.textContent = "";
       r.appendChild(emptyState("Comparison needs at least two recorded runs."));
     }
   }
@@ -1668,11 +1592,11 @@
     const a = Number($("#cmpA").value), b = Number($("#cmpB").value);
     const box = $("#cmpResult");
     if (!a || !b || a === b) { toast("Pick two different runs.", false); return; }
-    box.innerHTML = "";
+    box.textContent = "";
     box.appendChild(emptyState("Comparing…"));
     let r;
-    try { r = await api(`/api/results/compare?a=${a}&b=${b}`); } catch (e) { box.innerHTML = ""; box.appendChild(emptyState(e.message)); return; }
-    box.innerHTML = "";
+    try { r = await api(`/api/results/compare?a=${a}&b=${b}`); } catch (e) { box.textContent = ""; box.appendChild(emptyState(e.message)); return; }
+    box.textContent = "";
     const wrap = document.createElement("div");
     wrap.className = "cmp-wrap";
     const head = document.createElement("div");
@@ -1735,7 +1659,7 @@
     const t = configTestFor(testName);
     if (!t) { toast("This test's class isn't in the test configuration, so it can't be switched off here.", false); return false; }
     if (!t.enabled) { toast(`${t.name} is already switched off.`, true); return false; }
-    if (!confirm(`Quarantine ${t.name}?\n\nThis switches off the whole test CLASS ${t.name} (every test in it) in test-config.properties. It is recorded in Activity, where it can be undone.`)) return false;
+    if (!(await window.Shell.confirm({ title: `Quarantine ${t.name}?`, message: `This switches off the whole test CLASS ${t.name} (every test in it) in test-config.properties. It is recorded in Activity, where it can be undone.`, confirmLabel: "Quarantine", danger: true }))) return false;
     try {
       testConfigCache = await postJson("/api/test-config/test", { name: t.name, enabled: false });
       renderTestSections();
@@ -1748,14 +1672,14 @@
   async function openTestDrawer(testName) {
     $("#testModalTitle").textContent = testName;
     const body = $("#testModalBody");
-    body.innerHTML = "";
+    body.textContent = "";
     body.appendChild(emptyState("Loading…"));
     const q = $("#testQuarantine");
     q.hidden = true;
     openModal($("#testModal"), $("#testModal [data-close]"));
     let h;
-    try { h = await api(`/api/results/test?name=${encodeURIComponent(testName)}`); } catch (e) { body.innerHTML = ""; body.appendChild(emptyState(e.message)); return; }
-    body.innerHTML = "";
+    try { h = await api(`/api/results/test?name=${encodeURIComponent(testName)}`); } catch (e) { body.textContent = ""; body.appendChild(emptyState(e.message)); return; }
+    body.textContent = "";
     const stats = document.createElement("div");
     stats.className = "td-stats";
     const stat = (label, value) => { const s = document.createElement("div"); s.className = "td-stat"; const v = document.createElement("b"); v.textContent = value; const l = document.createElement("span"); l.textContent = label; s.append(v, l); stats.appendChild(s); };
@@ -1876,7 +1800,7 @@
 
   function renderViewsSelect(selectedName) {
     const sel = $("#viewsSelect");
-    sel.innerHTML = "";
+    sel.textContent = "";
     const first = document.createElement("option");
     first.value = "";
     first.textContent = "Saved views…";
@@ -1898,8 +1822,8 @@
       $("#viewDelete").disabled = !hit;
       if (hit) setView(hit.view);
     });
-    $("#viewSave").addEventListener("click", () => {
-      const name = (window.prompt("Name this view (it keeps the current search, status filter and sort):") || "").trim().slice(0, 40);
+    $("#viewSave").addEventListener("click", async () => {
+      const name = ((await window.Shell.prompt({ title: "Save this view", label: "Name it — it keeps the current search, status filter and sort.", placeholder: "e.g. Failing checkout tests", maxLength: 40 })) || "").trim().slice(0, 40);
       if (!name) return;
       const list = loadViews().filter((v) => v.name !== name);
       list.push({ name, view: sanitizeView(view) });
@@ -1907,9 +1831,9 @@
       renderViewsSelect(name);
       toast(`Saved view "${name}"`, true);
     });
-    $("#viewDelete").addEventListener("click", () => {
+    $("#viewDelete").addEventListener("click", async () => {
       const name = $("#viewsSelect").value;
-      if (!name || !confirm(`Delete the saved view "${name}"?`)) return;
+      if (!name || !(await window.Shell.confirm({ title: "Delete saved view?", message: `Delete the saved view "${name}"?`, confirmLabel: "Delete", danger: true }))) return;
       storeViews(loadViews().filter((v) => v.name !== name));
       renderViewsSelect();
     });
@@ -1924,7 +1848,7 @@
 
   function renderHealth(h) {
     const box = $("#healthList");
-    box.innerHTML = "";
+    box.textContent = "";
     (h.targets || []).forEach((t) => {
       const row = document.createElement("div");
       row.className = "report-row";
@@ -2049,7 +1973,7 @@
   }
 
   async function stopLiveRun() {
-    if (!live.runId || !confirm("Stop the run that is in progress?")) return;
+    if (!live.runId || !(await window.Shell.confirm({ title: "Stop this run?", message: "The run that is in progress will be cancelled. Results so far are kept.", confirmLabel: "Stop run", danger: true }))) return;
     try { await postJson(`/api/runs/${live.runId}/cancel`, {}); toast("Stop requested", true); clearTimeout(live.timer); liveTick(); }
     catch (e) { toast(e.message, false); }
   }
@@ -2090,7 +2014,7 @@
   function renderPlan() {
     const box = $("#planBody");
     if (!box) return;
-    box.innerHTML = "";
+    box.textContent = "";
     if (!sitesCache.length && !testConfigCache) { box.appendChild(emptyState("Loading configuration…")); return; }
 
     const onSites = sitesCache.filter((x) => x.enabled).map((x) => x.name);
@@ -2192,49 +2116,8 @@
     toast(ok ? "Copied run summary (Markdown)" : "Couldn't copy automatically — try again from localhost or HTTPS.", ok);
   }
 
-  // Bar-per-run pass-rate chart. Native <title> children give an accessible tooltip with no JS or inline style.
-  function renderTrend(hist) {
-    const box = $("#trendChart");
-    box.innerHTML = "";
-    if (!hist.length) {
-      const d = document.createElement("div");
-      d.className = "chart-empty";
-      d.textContent = "The trend appears once a test run has been recorded.";
-      box.appendChild(d);
-      return;
-    }
-    const runs = hist.slice(-30);
-    const W = Math.max(300, Math.min(600, Math.round(box.clientWidth - 36) || 600)), H = 150, L = 30, T = 8, B = 6;
-    const innerH = H - T - B;
-    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img",
-      "aria-label": `Pass rate for the last ${runs.length} runs; latest ${runs[runs.length - 1].rate} percent` });
-    [0, 50, 100].forEach((v) => {
-      const y = T + innerH - (v / 100) * innerH;
-      svg.appendChild(svgEl("line", { x1: L, x2: W, y1: y, y2: y, class: "chart-grid" }));
-      const t = svgEl("text", { x: L - 6, y: y + 3, "text-anchor": "end", class: "chart-axis" });
-      t.textContent = `${v}`;
-      svg.appendChild(t);
-    });
-    const slot = (W - L) / runs.length;
-    const bw = Math.max(3, Math.min(26, slot * 0.68));
-    runs.forEach((r, i) => {
-      const h = Math.max(2, (r.rate / 100) * innerH);
-      const cls = r.rate >= 95 ? "is-pass" : r.rate >= 80 ? "is-warn" : "is-fail";
-      const rect = svgEl("rect", { x: L + i * slot + (slot - bw) / 2, y: T + innerH - h, width: bw, height: h, class: `chart-bar ${cls}` });
-      const detail = typeof r.total === "number" ? ` (${r.passed} of ${r.total} passed, ${r.failed} failed)` : "";
-      const title = svgEl("title", {});
-      title.textContent = `${fmtDate(r.t)} — ${r.rate}%${detail}`;
-      rect.appendChild(title);
-      svg.appendChild(rect);
-    });
-    box.appendChild(svg);
-    const rates = runs.map((r) => r.rate);
-    const meta = document.createElement("div");
-    meta.className = "chart-meta";
-    meta.innerHTML = `<span>${runs.length} run${runs.length === 1 ? "" : "s"} · latest <strong>${rates[rates.length - 1]}%</strong> · best ${Math.max(...rates)}% · worst ${Math.min(...rates)}%</span>
-      <span class="legend"><span><i class="l-pass"></i>≥ 95%</span><span><i class="l-warn"></i>≥ 80%</span><span><i class="l-fail"></i>&lt; 80%</span></span>`;
-    box.appendChild(meta);
-  }
+  // The pass-rate trend chart is drawn by overview.js (line + area, accessible points) from the "console-data" event.
+  function renderTrend() {}
 
   // ── environment card ───────────────────────────────────────
 
@@ -2247,7 +2130,7 @@
 
   function renderEnv(sys) {
     const box = $("#envList");
-    box.innerHTML = "";
+    box.textContent = "";
     const repo = sys.repo || {};
     const rows = [
       ["Repository", repo.name || "unknown"],
@@ -2279,29 +2162,19 @@
 
   // ── command palette ──────────────────────────────────────────
 
-  const palette = { items: [], shown: [], sel: 0 };
-
+  // The palette itself (UI, keyboard, focus) lives in shell.js; this supplies the Console's own commands.
   function paletteCommands() {
     const cmds = [
-      { g: "Go to", t: "Overview", run: () => go("overview") },
-      { g: "Go to", t: "Configuration", run: () => go("config") },
-      { g: "Go to", t: "Results", run: () => go("results") },
-      { g: "Go to", t: "Activity", run: () => go("activity") },
-      { g: "Open", t: "Test Hub", run: () => { location.href = "/hub"; } },
-      { g: "Open", t: "Control Center", run: () => { location.href = "/control"; } },
-      { g: "Open", t: "Test Wizard", run: () => { location.href = "/wizard"; } },
       { g: "Action", t: "Refresh data", hint: "R", run: () => loadAll() },
-      { g: "Action", t: "Toggle light / dark theme", run: toggleTheme },
       { g: "Action", t: "Copy run command (mvn test)", run: copyRunCommand },
       { g: "Action", t: "Copy run summary (Markdown)", run: copySummary },
       { g: "Action", t: "Export HTML run report", run: exportReportHtml },
-      { g: "Help", t: "Preferences…", run: openPrefs },
       { g: "Action", t: "Check environment health", run: () => { location.hash = "#overview"; checkHealth(); } },
-      { g: "Action", t: "Compare two runs", run: () => { location.hash = "#results"; $("#comparePanel").scrollIntoView(); } },
-      { g: "Action", t: "Switch density (compact / comfortable)", run: toggleDensity },
+      { g: "Action", t: "Compare two recorded runs", run: () => { location.hash = "#results"; $("#comparePanel").scrollIntoView(); } },
       { g: "Action", t: "Copy re-run command for failed tests", run: copyRerun },
-      { g: "Help", t: "Keyboard shortcuts", run: showShortcuts },
       { g: "Action", t: "Export results as CSV", run: exportResultsCsv },
+      { g: "Action", t: "Export results as JSON", run: exportResultsJson },
+      { g: "Action", t: "Export results as PDF (print)", run: exportResultsPdf },
       { g: "Action", t: "Export config snapshot", run: exportSnapshot },
       { g: "Action", t: "Undo last change", run: undoLast },
       { g: "Action", t: "View pipeline-config.properties", run: () => openRawModal("pipeline-config.properties", "/api/pipeline-config/raw") },
@@ -2313,91 +2186,7 @@
     }));
     return cmds;
   }
-
-  function renderPalette() {
-    const list = $("#paletteList");
-    const q = $("#paletteInput").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    palette.shown = palette.items.filter((c) => {
-      const hay = `${c.g} ${c.t}`.toLowerCase();
-      return q.every((tok) => hay.includes(tok));
-    });
-    palette.sel = Math.min(palette.sel, Math.max(0, palette.shown.length - 1));
-    list.innerHTML = "";
-    if (!palette.shown.length) {
-      const li = document.createElement("li");
-      li.className = "palette-empty";
-      li.textContent = "No matching command.";
-      list.appendChild(li);
-      $("#paletteInput").removeAttribute("aria-activedescendant");
-      return;
-    }
-    palette.shown.forEach((c, i) => {
-      const li = document.createElement("li");
-      li.className = "palette-item";
-      li.id = `pal-${i}`;
-      li.setAttribute("role", "option");
-      li.setAttribute("aria-selected", String(i === palette.sel));
-      const g = document.createElement("span");
-      g.className = "p-group";
-      g.textContent = c.g;
-      const t = document.createElement("span");
-      t.textContent = c.t;
-      li.append(g, t);
-      if (c.hint) {
-        const h = document.createElement("span");
-        h.className = "p-hint";
-        h.textContent = c.hint;
-        li.appendChild(h);
-      }
-      li.addEventListener("mousemove", () => { if (palette.sel !== i) { palette.sel = i; markPalette(); } });
-      li.addEventListener("click", () => runPalette(i));
-      list.appendChild(li);
-    });
-    $("#paletteInput").setAttribute("aria-activedescendant", `pal-${palette.sel}`);
-  }
-
-  function markPalette() {
-    $("#paletteList").querySelectorAll(".palette-item").forEach((li, i) => {
-      li.setAttribute("aria-selected", String(i === palette.sel));
-      if (i === palette.sel) { li.scrollIntoView({ block: "nearest" }); $("#paletteInput").setAttribute("aria-activedescendant", li.id); }
-    });
-  }
-
-  function openPalette() {
-    if (!$("#palette").hidden) return;
-    const other = openModalEl();
-    if (other) closeModal(other);
-    palette.items = paletteCommands();
-    palette.sel = 0;
-    $("#paletteInput").value = "";
-    renderPalette();
-    openModal($("#palette"), $("#paletteInput"));
-  }
-
-  function runPalette(i) {
-    const cmd = palette.shown[i];
-    if (!cmd) return;
-    closeModal($("#palette"));
-    // After the dialog has handed focus back, so a command that opens another dialog keeps its own focus.
-    setTimeout(() => { try { cmd.run(); } catch (e) { toast(e.message, false); } }, 0);
-  }
-
-  function wirePalette() {
-    const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
-    $("#paletteKbd").textContent = isMac ? "⌘ K" : "Ctrl K";
-    $("#paletteBtn").addEventListener("click", openPalette);
-    document.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); }
-    });
-    const input = $("#paletteInput");
-    input.addEventListener("input", () => { palette.sel = 0; renderPalette(); });
-    input.addEventListener("keydown", (e) => {
-      if (!palette.shown.length) return;
-      if (e.key === "ArrowDown") { e.preventDefault(); palette.sel = (palette.sel + 1) % palette.shown.length; markPalette(); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); palette.sel = (palette.sel - 1 + palette.shown.length) % palette.shown.length; markPalette(); }
-      else if (e.key === "Enter") { e.preventDefault(); runPalette(palette.sel); }
-    });
-  }
+  if (window.Shell) window.Shell.registerCommands(paletteCommands);
 
   // ── wiring ─────────────────────────────────────────────────
 
@@ -2458,7 +2247,6 @@
   setTimeout(liveTick, 2500);
   window.addEventListener("hashchange", () => { showTab(); window.scrollTo(0, 0); });
   wireModal();
-  wirePalette();
   wireResultsView();
   $("#refreshBtn").addEventListener("click", loadAll);
   $("#copyMvnBtn").addEventListener("click", copyRunCommand);
@@ -2467,7 +2255,6 @@
   $("#failCollapseBtn").addEventListener("click", () => setAllFailuresOpen(false));
   document.querySelectorAll("[data-copy-summary]").forEach((b) => b.addEventListener("click", copySummary));
   document.querySelectorAll("[data-export-report]").forEach((b) => b.addEventListener("click", exportReportHtml));
-  $("#prefsBtn").addEventListener("click", openPrefs);
   $("#cmpBtn").addEventListener("click", runCompare);
   $("#healthBtn").addEventListener("click", checkHealth);
   $("#liveStop").addEventListener("click", stopLiveRun);
@@ -2476,8 +2263,9 @@
     $("#alertsBanner").hidden = true;
   });
   wireViews();
-  document.querySelectorAll("#prefsModal [data-pref]").forEach((sel) => {
-    sel.addEventListener("change", () => savePref({ [sel.dataset.pref]: sel.dataset.pref === "refresh_s" ? Number(sel.value) : sel.value }));
+  document.querySelectorAll("[data-pref]").forEach((sel) => {
+    // Numeric choices (refresh interval, alert thresholds) must be sent as numbers; the server rejects "90" for 90.
+    sel.addEventListener("change", () => savePref({ [sel.dataset.pref]: typeof prefsCache[sel.dataset.pref] === "number" ? Number(sel.value) : sel.value }));
   });
   // The header toggle (and the Hub / Control Center / Wizard toggles) save the theme themselves; keep the form in step.
   window.addEventListener("console-theme-change", (ev) => { prefsCache.theme = ev.detail.mode; syncPrefsForm(); });
@@ -2486,6 +2274,19 @@
   $("#newGroupSave").addEventListener("click", addGroupOff);
   $("#newGroupInput").addEventListener("keydown", (e) => { if (e.key === "Enter") addGroupOff(); });
   $("#exportCsvBtn").addEventListener("click", exportResultsCsv);
+  $("#exportJsonBtn").addEventListener("click", exportResultsJson);
+  $("#exportPdfBtn").addEventListener("click", exportResultsPdf);
+  $("#settingsHelp").addEventListener("click", () => window.Shell.openHelp("new"));
+  $("#settingsKeys").addEventListener("click", () => window.Shell.openHelp("shortcuts"));
+  $("#resetLocalBtn").addEventListener("click", async () => {
+    if (!(await window.Shell.confirm({ title: "Reset local settings?", message: "Clears saved views, dismissed alerts, sidebar state and notification marks stored in this browser. Your login preferences and all configuration stay as they are.", confirmLabel: "Reset", danger: true }))) return;
+    const keep = ["theme", "density"].map((k) => `dashboard-${k}`);   // theme/density have their own owner (theme.js)
+    try { Object.keys(localStorage).filter((k) => k.startsWith("dashboard")).forEach((k) => { if (!keep.includes(k)) localStorage.removeItem(k); }); } catch (e) { /* ignore */ }
+    toast("Local settings cleared — reloading", true);
+    setTimeout(() => location.reload(), 700);
+  });
+  // The shell's density shortcut / menu saves the preference itself; keep the Settings form in step.
+  window.addEventListener("console-density-change", (ev) => { prefsCache.density = ev.detail.density; syncPrefsForm(); });
   $("#undoBtn").addEventListener("click", undoLast);
   $("#exportSnapshotBtn").addEventListener("click", exportSnapshot);
   $("#importSnapshotInput").addEventListener("change", (e) => {

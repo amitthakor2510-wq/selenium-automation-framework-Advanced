@@ -28,6 +28,7 @@ PLATFORM = re.compile(r"^(android|ios)$")
 PKG = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$")
 ACTIVITY = re.compile(r"^[A-Za-z0-9_.$]{1,200}$")
 DEVICE = re.compile(r"^[A-Za-z0-9 ._()-]{1,60}$")
+UDID = re.compile(r"^[A-Za-z0-9._:-]{1,80}$")  # adb serial: R58M123ABC, emulator-5554, 192.168.1.5:5555
 VERSION = re.compile(r"^[0-9A-Za-z._-]{1,20}$")
 AVOID = re.compile(r"^[A-Za-z0-9 ,._-]{1,400}$")
 APP_FILE_CHARS = re.compile(r"^[^\x00-\x1f\"<>|*?]{1,400}$")
@@ -48,7 +49,10 @@ _PERF = {"perf.threads": INT, "perf.rampUpSeconds": INT, "perf.iterations": INT,
          "perf.maxP99Millis": INT, "perf.maxErrorRatePercent": NUM}
 _CRAWLER = {"crawler.startUrl": URL, "crawler.maxPages": INT, "crawler.maxDepth": INT, "crawler.a11y.enabled": BOOL}
 
-_MOBILE = {"mobile.platform": PLATFORM, "mobile.app.package": PKG, "mobile.app.path": HOSTFILE,
+# Keys a run may set to an EMPTY value on purpose: it overrides the value in config/mobile.properties
+# (e.g. that file's demo activity ".Settings"), which would otherwise be applied to the user's own app.
+BLANK_OK = {"mobile.app.package", "mobile.app.path", "mobile.app.activity"}
+_MOBILE = {"mobile.platform": PLATFORM, "mobile.device.udid": UDID, "mobile.app.package": PKG, "mobile.app.path": HOSTFILE,
            "mobile.app.activity": ACTIVITY, "mobile.device.name": DEVICE, "mobile.platform.version": VERSION,
            "appium.server.url": URL, "mobile.noReset": BOOL, "crawler.mobile.maxScreens": INT,
            "crawler.mobile.maxDepth": INT, "crawler.mobile.avoidTextContains": AVOID}
@@ -68,10 +72,14 @@ FIXED_PREFIX = {
     "ui": ["{mvn}", "-B", "-ntp", "test"],
     "performance": ["{mvn}", "-B", "-ntp", "-Pperf", "test", "-Dgroups=perf"],
     "accessibility": ["{mvn}", "-B", "-ntp", "test"],
-    "crawler": ["{mvn}", "-B", "-q", "-Pbug-crawler", "exec:java@bug-crawler"],
+    # test-compile first: exec:java does NOT compile, so on a fresh checkout (or after `mvn clean`) the crawler's
+    # main class and the config resources (src/test/resources) would not exist and the run died in about a second
+    # with a bare ClassNotFoundException. No -q: the real cause of a failure must reach run.log.
+    "crawler": ["{mvn}", "-B", "-ntp", "-Pbug-crawler", "test-compile", "exec:java@bug-crawler"],
     "api": ["bash", "Scripts/api-test.sh"],
     "openapi": ["bash", "Scripts/api-test.sh"],
-    "mobile": ["{mvn}", "-B", "-q", "-Pmobile-bug-crawler", "exec:java@mobile-bug-crawler", "-Dsite=mobile"],
+    "mobile": ["{mvn}", "-B", "-ntp", "-Pmobile-bug-crawler", "test-compile", "exec:java@mobile-bug-crawler",
+               "-Dsite=mobile"],
 }
 
 _SUITE_RE = re.compile(r"^testng-suites/[A-Za-z0-9_-]+\.xml$")
@@ -107,6 +115,8 @@ def _check_property(test_type, key, value, workspace):
     if rule is None:
         raise NotAllowed(f"property '{key}' is not allowed for {test_type} runs")
     value = str(value)
+    if value == "" and key in BLANK_OK:
+        return
     if rule == PATH:
         if not os.path.isabs(value) or not _inside(value, workspace) or not os.path.isfile(value):
             raise NotAllowed(f"'{key}' must be a file inside the run workspace")

@@ -27,22 +27,9 @@
     return res.json();
   }
 
-  function flash(btn, text) {
-    const old = btn.dataset.label || btn.textContent;
-    btn.dataset.label = old;
-    btn.textContent = text;
-    clearTimeout(btn._t);
-    btn._t = setTimeout(() => { btn.textContent = old; }, 1800);
-  }
-
   async function copy(text, btn) {
-    try {
-      await navigator.clipboard.writeText(text);
-      flash(btn, "Copied ✓");
-    } catch (e) {
-      // Clipboard needs a secure context; fall back to a selectable prompt rather than failing silently.
-      window.prompt("Copy this:", text);
-    }
+    const ok = await window.UI.copyText(text);
+    window.Shell.toast(ok ? "Copied to the clipboard" : "Couldn't copy automatically — select the text and copy it yourself.", ok ? "ok" : "error");
   }
 
   // ── Quality gate ─────────────────────────────────────────────

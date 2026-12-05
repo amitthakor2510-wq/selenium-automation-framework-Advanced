@@ -163,6 +163,13 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(self.call("GET", "/api/wizard/forms/shell")[0], 404)
 
     # ── validate / templates ──
+    def test_compare_with_a_missing_or_non_numeric_run_number_gets_a_readable_400(self):
+        for query in ("", "?a=x&b=2", "?a=1"):
+            s, d, _ = self.call("GET", "/api/results/compare" + query)
+            self.assertEqual(s, 400, d)
+            self.assertIn("whole number", d["error"])
+            self.assertNotIn("invalid literal", d["error"])   # Python's own wording must not reach the browser
+
     def test_validate_endpoint(self):
         s, d, _ = self.call("POST", "/api/wizard/validate", {"spec": h.ui_spec()})
         self.assertTrue(d["ok"], d)
@@ -276,6 +283,53 @@ class HttpTests(unittest.TestCase):
         status, _, _ = self._admin("POST", "/api/test-config/test", {"name": t["name"], "enabled": not t["enabled"]})
         self.assertEqual(status, 200)
         self._admin("POST", "/api/test-config/test", {"name": t["name"], "enabled": t["enabled"]})
+
+    def test_health_reports_uptime(self):
+        status, body, _ = self._admin("GET", "/api/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["status"], "ok")
+        self.assertIsInstance(body["started_at"], int)
+        self.assertGreaterEqual(body["uptime_seconds"], 0)
+        self.assertLessEqual(body["started_at"], int(time.time()))
+
+    def test_history_csv_export(self):
+        status, body, headers = self._admin("GET", "/api/results/history.csv", raw=True)
+        self.assertEqual(status, 200)
+        self.assertTrue(headers["Content-Type"].startswith("text/csv"))
+        self.assertIn("attachment", headers["Content-Disposition"])
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+        self.assertTrue(body.decode().startswith("run_time_utc,pass_rate_percent,counts,"))
+        status, _, _ = self.call("GET", "/api/results/history.csv", user=None)
+        self.assertEqual(status, 401)  # same auth as every other API route
+
+    def test_metrics_endpoint_is_prometheus_text_and_authenticated(self):
+        status, body, headers = self._admin("GET", "/api/metrics", raw=True)
+        self.assertEqual(status, 200)
+        self.assertTrue(headers["Content-Type"].startswith("text/plain; version=0.0.4"))
+        text = body.decode()
+        self.assertIn("# TYPE dashboard_uptime_seconds gauge", text)
+        self.assertRegex(text, r"(?m)^dashboard_runs_recorded \d+$")
+        status, _, _ = self.call("GET", "/api/metrics", user=None)
+        self.assertEqual(status, 401)
+
+    def test_stability_csv_export(self):
+        status, body, headers = self._admin("GET", "/api/stability.csv", raw=True)
+        self.assertEqual(status, 200)
+        self.assertIn("unstable-tests.csv", headers["Content-Disposition"])
+        self.assertTrue(body.decode().startswith("test,kind,fail_rate_percent,"))
+        status, _, _ = self.call("GET", "/api/stability.csv", user=None)
+        self.assertEqual(status, 401)
+
+    def test_csv_filters_validate_their_parameters(self):
+        for path in ("/api/results/history.csv?days=0", "/api/results/history.csv?days=abc",
+                     "/api/results/history.csv?days=99999", "/api/stability.csv?kind=bogus"):
+            status, body, _ = self._admin("GET", path)
+            self.assertEqual(status, 400, path)
+            self.assertIn("error", body)
+        for path in ("/api/results/history.csv?days=7", "/api/stability.csv?kind=flaky", "/api/stability.csv?kind=FLAKY"):
+            status, _, _ = self._admin("GET", path, raw=True)
+            self.assertEqual(status, 200, path)
 
     def test_head_health_and_405_for_other_methods(self):
         req = urllib.request.Request(self.base + "/api/health", method="HEAD")

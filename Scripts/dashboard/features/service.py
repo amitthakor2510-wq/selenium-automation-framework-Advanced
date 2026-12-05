@@ -140,8 +140,11 @@ def availability(f, ctx):
             blockers.append("macOS only (Safari)")
         elif n == "display" and os.name != "nt" and sys.platform != "darwin" and not env.get("DISPLAY"):
             blockers.append("no display available (DISPLAY unset)")
-        elif n == "appium" and not _port_open(4723):
-            warnings.append("Appium server not reachable on :4723")
+        elif n == "appium":
+            from wizard import mobile_check
+            appium = mobile_check.check_appium(None)
+            if appium["level"] != "good":
+                warnings.append(appium["message"])
         elif n == "ollama" and not _port_open(11434):
             warnings.append("Ollama not reachable on :11434 (CAPTCHA vision will fall back)")
         elif n == "internet":

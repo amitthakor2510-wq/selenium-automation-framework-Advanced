@@ -85,3 +85,35 @@ def rank(history, flaky):
     merged.update({e["test"]: e for e in _from_ci(flaky)})
     ranked = sorted(merged.values(), key=lambda e: (_KIND_ORDER[e["kind"]], -e["flips"], -e["rate"], e["test"]))
     return ranked[:MAX_RESULTS]
+
+
+CSV_COLUMNS = ("test", "kind", "fail_rate_percent", "fails", "runs", "flips", "recent", "source")
+
+
+def _csv_safe(value):
+    text = str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def to_csv(items):
+    """The ranked list (as returned by rank(), worst first) as CSV text for spreadsheets/triage. Test names
+    come from report files, so formula-like cells are neutralised exactly as in results_history.to_csv."""
+    import csv
+    import io
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\n")
+    w.writerow(CSV_COLUMNS)
+    for e in items:
+        recent = e.get("recent")
+        w.writerow([_csv_safe(e.get("test", "")), e.get("kind", ""), e.get("rate", ""), e.get("fails", ""),
+                    e.get("runs", ""), e.get("flips", ""),
+                    "".join(str(x)[:1] for x in recent) if isinstance(recent, list) else "", e.get("source", "")])
+    return out.getvalue()
+
+
+KINDS = tuple(_KIND_ORDER)
+
+
+def only_kind(items, kind):
+    """Items of one kind (flaky / new / consistent / recovered); None keeps everything."""
+    return list(items) if kind is None else [e for e in items if e.get("kind") == kind]

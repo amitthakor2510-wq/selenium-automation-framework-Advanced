@@ -163,8 +163,9 @@ class WiringTests(unittest.TestCase):
         app = h.read(os.path.join(h.DASH, "static", "app.js"))
         html = h.read(os.path.join(h.DASH, "static", "index.html"))
         self.assertIn(':root[data-density="compact"]', css)
-        self.assertRegex(css, r"@media \(max-width: 640px\)[^{]*\{\s*\.topbar-inner[^}]*\}\s*\.tabs\s*\{[^}]*position: fixed")
-        for needle in ("data-export-report", 'id="prefsBtn"', 'id="prefsModal"'):
+        # Phone layout: the sidebar turns into an off-canvas drawer below 900px (previously a fixed bottom tab bar).
+        self.assertRegex(css, r"@media \(max-width: 900px\)[^{]*\{[^@]*\.sidebar\s*\{[^}]*position: fixed[^}]*translateX")
+        for needle in ("data-export-report", 'id="settingsForm"', 'id="prefDensity"'):
             self.assertIn(needle, html)
         for needle in ("function buildReportHtml", "function exportReportHtml", "function initPrefs", '"/api/prefs"'):
             self.assertIn(needle, app)
@@ -176,6 +177,33 @@ class WiringTests(unittest.TestCase):
         for field in ("c.label", "c.type", "first.message", "f.name", "t.test", "r.name", "c.class"):
             for m in re.finditer(r"\$\{([^}]*" + re.escape(field) + r"[^}]*)\}", body):
                 self.assertIn("e(", m.group(1), f"{field} reaches the report without escaping: {m.group(0)}")
+
+
+class SettingsPageChoicesTests(unittest.TestCase):
+    """The Settings page stores a default browser and may land on the Runs / Settings views."""
+
+    def setUp(self):
+        self._t = h.tmpdir()
+        self._old = os.environ.get("DASHBOARD_DATA_DIR")
+        os.environ["DASHBOARD_DATA_DIR"] = self._t.name
+
+    def tearDown(self):
+        if self._old is None:
+            os.environ.pop("DASHBOARD_DATA_DIR", None)
+        else:
+            os.environ["DASHBOARD_DATA_DIR"] = self._old
+        self._t.cleanup()
+
+    def test_default_browser_and_new_landing_views_are_accepted(self):
+        self.assertEqual(prefs.get("alice")["default_browser"], "chrome")
+        out = prefs.update("alice", {"default_browser": "firefox", "default_tab": "runs"})
+        self.assertEqual((out["default_browser"], out["default_tab"]), ("firefox", "runs"))
+
+    def test_unknown_browser_or_view_is_rejected(self):
+        for bad in ({"default_browser": "netscape"}, {"default_tab": "hub"}, {"default_browser": ["chrome"]}):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                prefs.update("alice", bad)
+        self.assertEqual(prefs.get("alice"), prefs.DEFAULTS)
 
 
 if __name__ == "__main__":

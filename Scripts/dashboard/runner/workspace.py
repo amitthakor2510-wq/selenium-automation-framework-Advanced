@@ -76,9 +76,20 @@ def list_runs(limit=50):
     for rid in sorted(os.listdir(root), reverse=True)[:limit]:
         if RUN_ID_RE.fullmatch(rid):
             try:
-                out.append(read_status(rid))
+                st = read_status(rid)
             except (OSError, ValueError):
                 continue
+            # The list view filters by site / browser, which live in the spec, not in status.json.
+            try:
+                with open(os.path.join(root, rid, "spec.json"), encoding="utf-8") as f:
+                    target = (json.load(f) or {}).get("target")
+                if isinstance(target, dict):
+                    for key in ("site", "browser"):
+                        if isinstance(target.get(key), str) and target[key]:
+                            st.setdefault(key, target[key][:60])
+            except (OSError, ValueError, AttributeError):
+                pass
+            out.append(st)
     return out
 
 

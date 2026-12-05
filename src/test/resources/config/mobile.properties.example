@@ -22,6 +22,10 @@ appium.server.url=http://127.0.0.1:4723
 mobile.device.name=emulator-5554
 mobile.platform.version=
 
+# Optional: pin the exact device when several are attached (adb devices / xcrun simctl list).
+# Leave commented out to let Appium pick the single connected device.
+# mobile.device.udid=
+
 # EITHER install a fresh app from a local build artifact...
 mobile.app.path=
 

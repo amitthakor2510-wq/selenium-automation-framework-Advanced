@@ -1,13 +1,12 @@
 package com.automation.core.tia;
 
-import java.io.BufferedReader;
+import com.automation.core.utils.ProcessRunner;
+
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
@@ -23,10 +22,19 @@ public final class GitDiffReader {
      */
     private static final Pattern SAFE_REF = Pattern.compile("[A-Za-z0-9._/~^@{}:+][A-Za-z0-9._/~^@{}:+-]{0,199}");
 
+    /** Hard limit for any single git call; override with -Dtia.git.timeoutSec=N. */
+    private static final int DEFAULT_TIMEOUT_SEC = 60;
+
     private final Path repoRoot;
+    private final Duration timeout;
 
     public GitDiffReader(Path repoRoot) {
+        this(repoRoot, Duration.ofSeconds(Math.max(1, Integer.getInteger("tia.git.timeoutSec", DEFAULT_TIMEOUT_SEC))));
+    }
+
+    public GitDiffReader(Path repoRoot, Duration timeout) {
         this.repoRoot = repoRoot;
+        this.timeout = timeout;
     }
 
     /**
@@ -110,58 +118,15 @@ public final class GitDiffReader {
     }
 
     private List<String> run(List<String> cmd) throws IOException, InterruptedException {
-        Process process = new ProcessBuilder(cmd)
-            .directory(repoRoot.toFile())
-            .start();
-        List<String> lines = new ArrayList<>();
-        // BUG FIX: this used to fully drain stdout (blocking read loop until
-        // EOF) BEFORE touching stderr at all. That's a classic ProcessBuilder
-        // deadlock: if git ever writes enough to stderr to fill the OS pipe
-        // buffer while it's still also writing stdout (a CRLF warning, an
-        // ambiguous-ref notice, a rename-detection note on a big/noisy diff —
-        // exactly the kind of diff test-impact-analysis and coverage-map run
-        // this against), the child blocks trying to write to a full, unread
-        // stderr pipe, while THIS thread is simultaneously blocked reading
-        // stdout waiting for output the child can now never produce. Nothing
-        // breaks the deadlock except the 60s waitFor timeout below force-
-        // killing the process — which then reports a misleading "timed out"
-        // error that hides the real cause entirely. Fixed by draining stderr
-        // on its own thread concurrently with this thread draining stdout, so
-        // neither pipe can ever back up regardless of how much either stream
-        // writes.
-        StringBuilder stderrBuf = new StringBuilder();
-        Thread stderrDrain = new Thread(() -> {
-            try (BufferedReader errReader =
-                     new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
-                String errLine;
-                while ((errLine = errReader.readLine()) != null) {
-                    stderrBuf.append(errLine).append('\n');
-                }
-            } catch (IOException ignored) {
-                // Best-effort — a failure draining stderr shouldn't mask the
-                // real stdout result/exit code handled below.
-            }
-        }, "git-diff-stderr-drain");
-        stderrDrain.setDaemon(true);
-        stderrDrain.start();
-        try (BufferedReader reader =
-                 new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                lines.add(line);
-            }
+        ProcessRunner.Result result = ProcessRunner.run(cmd, repoRoot, null, timeout, false);
+        if (result.timedOut()) {
+            throw new IOException("git command timed out after " + timeout.toSeconds() + "s (process killed): " + cmd
+                + (result.stderr().isBlank() ? "" : "\n" + result.stderr()));
         }
-        boolean finished = process.waitFor(60, TimeUnit.SECONDS);
-        if (!finished) {
-            process.destroyForcibly();
-            throw new IOException("git command timed out after 60s: " + cmd);
+        if (result.exitCode() != 0) {
+            throw new IOException("git command failed (exit " + result.exitCode() + "): " + cmd
+                + (result.stderr().isBlank() ? "" : "\n" + result.stderr()));
         }
-        stderrDrain.join(5000);
-        String stderr = stderrBuf.toString();
-        if (process.exitValue() != 0) {
-            throw new IOException("git command failed (exit " + process.exitValue() + "): " + cmd
-                + (stderr.isBlank() ? "" : "\n" + stderr));
-        }
-        return lines;
+        return result.output().lines().toList();
     }
 }

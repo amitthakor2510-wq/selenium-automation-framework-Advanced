@@ -18,8 +18,8 @@ from auth import secrets_store, users
 from reports import evidence_options, report_options
 from features import service as features
 from hub import service as hub
-from wizard import connection
-from runner import ci_trigger, run_results, workspace
+from wizard import connection, mobile_check
+from runner import ci_trigger, run_detail, run_results, workspace
 from runner.redact_paths import scrub as _scrub_paths
 from runner.queue import QueueFull
 from runner.runner_service import RunnerDisabled, RunnerService
@@ -161,6 +161,15 @@ class WizardApi:
             need("run.view")
             saved = run_results.read(workspace.path_for(m.group(1)))
             return 200, _scrub_paths(saved if saved is not None else run_results.fallback(self.runner.status(m.group(1))), self.repo_root)
+        m = re.fullmatch(r"/api/runs/([0-9a-f-]+)/detail", path)
+        if m:
+            need("run.view")
+            return 200, _scrub_paths(run_detail.detail(workspace.path_for(m.group(1))), self.repo_root)
+        m = re.fullmatch(r"/api/runs/([0-9a-f-]+)/evidence/([^/]+)", path)
+        if m:
+            need("run.view")
+            full = run_detail.image_path(workspace.path_for(m.group(1)), m.group(2))
+            return "file", full, run_detail.mime_for(full), "inline"
         m = re.fullmatch(r"/api/runs/([0-9a-f-]+)/log", path)
         if m:
             need("run.view")
@@ -193,6 +202,9 @@ class WizardApi:
         if path == "/api/wizard/check-url":
             need("run.start")
             return 200, connection.check(body.get("url"))
+        if path == "/api/wizard/check-mobile":
+            need("run.start")
+            return 200, mobile_check.check(body.get("target"))
         if path == "/api/templates":
             need("spec.save")
             saved = spec_store.save(body.get("spec"), user["name"], self.build_ctx())

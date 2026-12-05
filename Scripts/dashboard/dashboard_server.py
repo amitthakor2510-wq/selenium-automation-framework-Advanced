@@ -73,6 +73,8 @@ import suites as su  # noqa: E402
 import system_info  # noqa: E402
 import prefs  # noqa: E402
 import results_history  # noqa: E402
+import metrics  # noqa: E402
+import stability  # noqa: E402
 import case_history  # noqa: E402
 import run_insights  # noqa: E402
 import dep_health  # noqa: E402
@@ -94,6 +96,8 @@ _FAVICON_SVG = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><r
 
 _STATIC_MIME = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
                 ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
+
+_STARTED_AT = time.time()  # for /api/health uptime
 
 # Simple in-process rate limit on failed auth attempts, keyed by client IP —
 # this is a LAN/tunnel convenience tool, not a hardened login page, but a
@@ -280,6 +284,18 @@ def make_handler(password, wizard=None):
             self.end_headers()
             self.wfile.write(body)
 
+        def _send_text(self, text, content_type, attachment=None):
+            body = text.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            if attachment:
+                self.send_header("Content-Disposition", f'attachment; filename="{attachment}"')
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self._security_headers()
+            self.end_headers()
+            self.wfile.write(body)
+
         def _read_json_body(self):
             """Returns the parsed JSON object, {} for a request with no body, or None after having
             already sent a 400/413 for a body that is oversized, non-numeric-length, not valid JSON
@@ -423,7 +439,9 @@ def make_handler(password, wizard=None):
                 if self._wizard("GET", parsed, {}):
                     return
                 if path == "/api/health":
-                    self._send_json(200, {"status": "ok", "repo_root": REPO_ROOT})
+                    self._send_json(200, {"status": "ok", "repo_root": REPO_ROOT,
+                                          "started_at": int(_STARTED_AT),
+                                          "uptime_seconds": max(0, int(time.time() - _STARTED_AT))})
                 elif path == "/api/pipeline-config":
                     self._send_json(200, {"sites": cf.read_sites(PIPELINE_CONFIG)})
                 elif path == "/api/pipeline-config/raw":
@@ -443,7 +461,7 @@ def make_handler(password, wizard=None):
                     history = results_history.read()
                     try:
                         if path.endswith("/compare"):
-                            out = run_insights.compare(history, int(q.get("a", [""])[0]), int(q.get("b", [""])[0]),
+                            out = run_insights.compare(history, _int_param(q, "a"), _int_param(q, "b"),
                                                        case_history.by_run())
                         else:
                             out = run_insights.test_history(history, q.get("name", [""])[0], case_history.by_run())
@@ -472,6 +490,25 @@ def make_handler(password, wizard=None):
                     self._security_headers()
                     self.end_headers()
                     self.wfile.write(_FAVICON_SVG)
+                elif path == "/api/results/history.csv":
+                    q = parse_qs(parsed.query)
+                    try:
+                        days = _opt_int(q, "days", 1, 3650)
+                    except ValueError as e:
+                        self._send_json(400, {"error": str(e)})
+                        return
+                    self._send_text(results_history.to_csv(results_history.since_days(results_history.read(), days)),
+                                    "text/csv; charset=utf-8", "pass-rate-history.csv")
+                elif path == "/api/stability.csv":
+                    q = parse_qs(parsed.query)
+                    kind = (q.get("kind") or [""])[0].strip().lower() or None
+                    if kind is not None and kind not in stability.KINDS:
+                        self._send_json(400, {"error": "'kind' must be one of: " + ", ".join(stability.KINDS)})
+                        return
+                    items = stability.only_kind(res.full_snapshot(REPO_ROOT)["stability"], kind)
+                    self._send_text(stability.to_csv(items), "text/csv; charset=utf-8", "unstable-tests.csv")
+                elif path == "/api/metrics":
+                    self._send_text(metrics.render(results_history.read(), _STARTED_AT), metrics.CONTENT_TYPE)
                 elif path == "/api/health/deps":
                     self._send_json(200, dep_health.check(REPO_ROOT))
                 elif path == "/api/system":
@@ -689,6 +726,30 @@ def make_handler(password, wizard=None):
                 raise ValueError(f"undo not supported for '{action}' changes")
 
     return Handler
+
+
+def _int_param(query, name):
+    """A required whole-number query parameter, with a message a person can act on (not Python's
+    "invalid literal for int()") when it is missing or not a number."""
+    raw = (query.get(name) or [""])[0].strip()
+    try:
+        return int(raw)
+    except ValueError:
+        raise ValueError(f"'{name}' must be a whole number (a run number), e.g. ?a=1&b=2") from None
+
+
+def _opt_int(query, name, lo, hi):
+    """An optional whole-number query parameter within [lo, hi]; None when absent."""
+    raw = (query.get(name) or [""])[0].strip()
+    if not raw:
+        return None
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ValueError(f"'{name}' must be a whole number between {lo} and {hi}") from None
+    if not lo <= value <= hi:
+        raise ValueError(f"'{name}' must be a whole number between {lo} and {hi}")
+    return value
 
 
 def _resolve_password():

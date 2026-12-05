@@ -25,7 +25,7 @@ from runner import allowlist, ci_trigger, run_results, workspace
 from runner.queue import RunQueue
 from features import service as features
 from specs.converters import convert
-from wizard import validators
+from wizard import mobile_check, validators
 
 KILL_GRACE_SECONDS = 10
 # Types that drive a crawler (exec:java), not a test framework: they write no JUnit results to count.
@@ -56,6 +56,8 @@ class RunnerService:
         # which a Cancel used to find nothing to kill and be silently dropped (see cancel()).
         self._spawned = set()
         self._ci = {}
+        # Replaceable so tests (and CI machines with no device) can run mobile specs end to end.
+        self.mobile_preflight = mobile_check.preflight_errors
         self._lock = threading.Lock()
         try:
             workspace.cleanup()
@@ -74,6 +76,10 @@ class RunnerService:
             result = validators.validate_spec(spec, self._ctx())
             if not result["ok"]:
                 raise ValueError("; ".join(f"{e['path']}: {e['message']}" for e in result["errors"][:5]))
+        if spec.get("type") == "mobile" and os.environ.get("DASHBOARD_SKIP_MOBILE_PREFLIGHT", "").strip() != "1":
+            problems = self.mobile_preflight(spec.get("target"))
+            if problems:  # fail now, in a second, with the thing to fix — not after a minute of Maven
+                raise ValueError("Mobile run not started: " + " ".join(problems))
         run_id = workspace.new_run_id()
         workspace.create(run_id, spec)
         workspace.write_status(run_id, id=run_id, name=spec["name"], type=spec["type"], state="queued",

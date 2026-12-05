@@ -327,7 +327,9 @@ class WiringTests(unittest.TestCase):
         app = h.read(os.path.join(h.DASH, "static", "app.js"))
         html = h.read(os.path.join(h.DASH, "static", "index.html"))
         ids = set(re.findall(r'\$\("#([A-Za-z][\w-]*)"\)', app))
-        missing = sorted(i for i in ids if f'id="{i}"' not in html and i not in {"resultsTable"} and not re.search(rf"id\s*=\s*[\"']{i}[\"']", app))
+        shell = h.read(os.path.join(h.DASH, "static", "shell.js"))   # the shell builds the sidebar / top bar elements
+        missing = sorted(i for i in ids if f'id="{i}"' not in html and i not in {"resultsTable"} and not re.search(rf"id\s*=\s*[\"']{i}[\"']", app)
+                         and not re.search(rf'(?:id: |badge: )"{i}"', shell))
         self.assertEqual(missing, [], "app.js looks up ids that are not in index.html")
 
     def test_new_panels_exist(self):

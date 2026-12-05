@@ -7,6 +7,7 @@ import socket
 
 from auth import secrets_store
 from runner import allowlist, workspace
+from wizard import mobile_check
 
 # id, title, one-line promise, where it opens, what you must give, what is optional
 INTENTS = [
@@ -79,9 +80,15 @@ def readiness(runner_enabled, environ, repo_root="."):
     docker = shutil.which("docker")
     add("docker", "Docker (for the Selenium Grid)", "ok" if docker else "warn", docker or "not found — only needed for Grid runs",
         "" if docker else "Optional. Install Docker if you want to run browsers in the Grid.")
-    appium = _port_open(4723)
-    add("appium", "Appium server (mobile tests)", "ok" if appium else "warn", "answering on port 4723" if appium else "not running",
-        "" if appium else "Only needed for mobile tests: start it with `appium` and connect an emulator or phone.")
+    # Real checks, not just "is port 4723 open": Appium must answer /status, and a phone/emulator must be listed by adb.
+    appium = mobile_check.check_appium(None)
+    lvl = {"good": "ok", "warn": "warn", "bad": "warn"}  # only mobile tests need it: never "bad" for the whole Hub
+    add("appium", "Appium server (mobile tests)", lvl[appium["level"]], appium["message"],
+        "" if appium["level"] == "good" else "Only needed for mobile tests: start it with `appium`.")
+    if appium["level"] == "good":
+        device = mobile_check.check_devices("android")
+        add("device", "Phone / emulator (mobile tests)", lvl[device["level"]], device["message"],
+            "" if device["level"] == "good" else "Start the emulator or plug the phone in with USB debugging on.")
     ollama = _port_open(11434)
     add("ollama", "Ollama (AI features, CAPTCHA vision)", "ok" if ollama else "warn", "answering on port 11434" if ollama else "not running",
         "" if ollama else "Optional. Only the AI features and the SAHMAT suites use it.")
