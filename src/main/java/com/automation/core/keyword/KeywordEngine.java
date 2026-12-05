@@ -269,19 +269,28 @@ public class KeywordEngine {
         }
     }
 
+    /**
+     * Waits (up to the configured timeout) for the URL to contain the expected text, instead of reading
+     * it once. A click returns before the page has finished navigating - always on Safari, where the
+     * login redirect lands a moment after safaridriver hands control back - so a single immediate read
+     * sees the old URL and fails a test that is actually fine.
+     */
     private void verifyUrlContains(KeywordStep step) {
-        String actual = driver.getCurrentUrl();
-        if (!actual.contains(step.getExpected())) {
+        try {
+            wait.until(ExpectedConditions.urlContains(step.getExpected()));
+        } catch (TimeoutException e) {
             throw new AssertionError("[KeywordEngine] " + step.getTestCase() + " step " + step.getStepNo()
-                + ": expected URL to contain '" + step.getRawExpected() + "' but was '" + actual + "'");
+                + ": expected URL to contain '" + step.getRawExpected() + "' but was '" + driver.getCurrentUrl() + "'");
         }
     }
 
+    /** Same wait-then-assert as {@link #verifyUrlContains}: the title also updates after navigation. */
     private void verifyTitleContains(KeywordStep step) {
-        String actual = driver.getTitle();
-        if (!actual.contains(step.getExpected())) {
+        try {
+            wait.until(ExpectedConditions.titleContains(step.getExpected()));
+        } catch (TimeoutException e) {
             throw new AssertionError("[KeywordEngine] " + step.getTestCase() + " step " + step.getStepNo()
-                + ": expected title to contain '" + step.getRawExpected() + "' but was '" + actual + "'");
+                + ": expected title to contain '" + step.getRawExpected() + "' but was '" + driver.getTitle() + "'");
         }
     }
 
