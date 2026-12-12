@@ -1,0 +1,11 @@
+"DESCRIPTION","DURATION IN MS","NAME","PARENT SUITE","START TIME","STATUS","STOP TIME","SUB SUITE","SUITE","TEST CLASS","TEST METHOD"
+"","1359","Invalid credentials are rejected","","2026-12-12","passed","2026-12-12","","SauceDemo login","Invalid credentials are rejected",""
+"  Written only with the shared steps in CommonSteps; elements come from
+  objectrepository/saucedemo.properties.","12157","Wrong password shows an error","","2026-12-12","passed","2026-12-12","","SauceDemo login (no-code steps)","Wrong password shows an error",""
+"  Written only with the shared steps in CommonSteps; elements come from
+  objectrepository/saucedemo.properties.","12190","Valid user reaches the product list","","2026-12-12","passed","2026-12-12","","SauceDemo login (no-code steps)","Valid user reaches the product list",""
+"","2060","Invalid credentials are rejected","","2026-12-12","passed","2026-12-12","","SauceDemo login","Invalid credentials are rejected",""
+"","3218","Fetch a single post","","2026-12-12","passed","2026-12-12","","JSONPlaceholder posts API","Fetch a single post",""
+"","3209","Create a post","","2026-12-12","passed","2026-12-12","","JSONPlaceholder posts API","Create a post",""
+"","1","SauceDemo - Login with every YAML row, including execute=no ones","SauceDemo Regression Suite","2026-12-12","unknown","2026-12-12","com.automation.sites.saucedemo.tests.LoginDataDrivenTest","SauceDemo Regression Tests","com.automation.sites.saucedemo.tests.LoginDataDrivenTest","auditAllLoginRows"
+"","2033","Valid user can log in","","2026-12-12","passed","2026-12-12","","SauceDemo login","Valid user can log in",""

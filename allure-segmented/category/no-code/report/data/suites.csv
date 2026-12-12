@@ -1,0 +1,5 @@
+"DESCRIPTION","DURATION IN MS","NAME","PARENT SUITE","START TIME","STATUS","STOP TIME","SUB SUITE","SUITE","TEST CLASS","TEST METHOD"
+"  Written only with the shared steps in CommonSteps; elements come from
+  objectrepository/saucedemo.properties.","12157","Wrong password shows an error","","2026-12-12","passed","2026-12-12","","SauceDemo login (no-code steps)","Wrong password shows an error",""
+"  Written only with the shared steps in CommonSteps; elements come from
+  objectrepository/saucedemo.properties.","12190","Valid user reaches the product list","","2026-12-12","passed","2026-12-12","","SauceDemo login (no-code steps)","Valid user reaches the product list",""
