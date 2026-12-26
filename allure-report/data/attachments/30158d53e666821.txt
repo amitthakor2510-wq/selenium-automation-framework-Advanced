@@ -1,0 +1,2 @@
+OK        page load /  869 ms (budget 15000 ms)
+OK        page load /  107 ms (budget 15000 ms)

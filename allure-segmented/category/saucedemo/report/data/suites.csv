@@ -1,0 +1,8 @@
+"DESCRIPTION","DURATION IN MS","NAME","PARENT SUITE","START TIME","STATUS","STOP TIME","SUB SUITE","SUITE","TEST CLASS","TEST METHOD"
+"  Written only with the shared steps in CommonSteps; elements come from
+  objectrepository/saucedemo.properties.","14768","Wrong password shows an error","","2026-12-26","passed","2026-12-26","","SauceDemo login (no-code steps)","Wrong password shows an error",""
+"  Written only with the shared steps in CommonSteps; elements come from
+  objectrepository/saucedemo.properties.","15214","Valid user reaches the product list","","2026-12-26","passed","2026-12-26","","SauceDemo login (no-code steps)","Valid user reaches the product list",""
+"","1771","Valid user can log in","","2026-12-26","passed","2026-12-26","","SauceDemo login","Valid user can log in",""
+"","1975","Invalid credentials are rejected","","2026-12-26","passed","2026-12-26","","SauceDemo login","Invalid credentials are rejected",""
+"","1397","Invalid credentials are rejected","","2026-12-26","passed","2026-12-26","","SauceDemo login","Invalid credentials are rejected",""

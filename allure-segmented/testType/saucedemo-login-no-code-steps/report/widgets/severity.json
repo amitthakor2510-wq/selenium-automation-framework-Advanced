@@ -1,0 +1,1 @@
+[{"uid":"d82a73129458ba2c","name":"Valid user reaches the product list","time":{"start":1798273707580,"stop":1798273722794,"duration":15214},"status":"passed","severity":"normal"},{"uid":"415fdac3777850ca","name":"Wrong password shows an error","time":{"start":1798273707578,"stop":1798273722346,"duration":14768},"status":"passed","severity":"normal"}]
