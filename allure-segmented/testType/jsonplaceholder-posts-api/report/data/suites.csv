@@ -1,0 +1,3 @@
+"DESCRIPTION","DURATION IN MS","NAME","PARENT SUITE","START TIME","STATUS","STOP TIME","SUB SUITE","SUITE","TEST CLASS","TEST METHOD"
+"","3356","Fetch a single post","","2027-01-02","passed","2027-01-02","","JSONPlaceholder posts API","Fetch a single post",""
+"","3346","Create a post","","2027-01-02","passed","2027-01-02","","JSONPlaceholder posts API","Create a post",""
